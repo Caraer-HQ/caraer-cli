@@ -707,3 +707,17 @@ def test_filter_setting_uses_shared_target_contract(tmp_path: Path, target, vali
     _write_manifest(tmp_path, settingsSchema=[{"name": "selection", "type": "FILTER", "filterObject": target}])
     report = validate_local_app(tmp_path)
     assert report.ok == valid
+
+
+@pytest.mark.parametrize(
+    "value,valid",
+    [("2028-02-29", True), (None, True), ("2026-02-29", False),
+     ("2026-11-01T00:00:00Z", False), ("2026-W44-1", False), (1793491200000, False)],
+)
+def test_date_setting_requires_a_calendar_day(tmp_path: Path, value, valid) -> None:
+    _write_workspace(tmp_path)
+    _write_manifest(
+        tmp_path,
+        settingsSchema=[{"name": "start_date", "type": "DATE", "defaultValue": value}],
+    )
+    assert validate_local_app(tmp_path).ok == valid

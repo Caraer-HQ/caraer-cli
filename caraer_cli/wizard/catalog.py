@@ -158,6 +158,7 @@ ACTION_BASED_LOCATIONS = {"RECORD_PREVIEW", "RECORD_OVERVIEW", "RECORD_TRAIT"}
 SETTING_FIELD_TYPES: tuple[tuple[str, str], ...] = (
     ("SINGLE_LINE", "Single line text"),
     ("MULTI_LINE", "Multi-line text"),
+    ("DATE", "Calendar date"),
     ("SWITCH", "Switch / boolean"),
     ("SECRET", "Secret (write-only)"),
     ("SINGLE_SELECT", "Single select (static or dynamic options)"),
