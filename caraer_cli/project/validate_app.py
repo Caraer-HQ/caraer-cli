@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
@@ -56,6 +57,7 @@ SETTING_FIELD_TYPES = frozenset(
     {
         "SINGLE_LINE",
         "MULTI_LINE",
+        "DATE",
         "SINGLE_SELECT",
         "MULTI_SELECT",
         "RECORD_SINGLE_SELECT",
@@ -1118,6 +1120,8 @@ def _validate_settings(
                     f"{rel}:options",
                     "SELECT fields require options or optionsSource.",
                 )
+        elif field_type == "DATE":
+            _validate_date_setting(item, rel, issues)
         elif field_type == "SECRET":
             if item.get("defaultValue") is not None or item.get("value") is not None:
                 _issue(
@@ -1130,6 +1134,9 @@ def _validate_settings(
                 for child in item.get("itemFields", []) if isinstance(child, dict)
             ):
                 _issue(issues, "error", f"{rel}:itemFields", "Declare SECRET fields outside REPEATABLE settings.")
+            for index, child in enumerate(item.get("itemFields") or []):
+                if isinstance(child, dict) and str(child.get("type", "")).upper() == "DATE":
+                    _validate_date_setting(child, f"{rel}:itemFields[{index}]", issues)
         elif field_type == "MARKDOWN":
             _validate_markdown_content(item, rel, function_names, issues)
         elif field_type in {"ACTION", "INFO"}:
@@ -1325,6 +1332,20 @@ def _validate_filter_traits(
                 f"{where}[{index}]",
                 "Each filterTraits entry must be a non-empty trait name.",
             )
+
+
+def _validate_date_setting(item: dict[str, Any], path: str, issues: list[ValidationIssue]) -> None:
+    for key in ("defaultValue", "value"):
+        value = item.get(key)
+        if value is None:
+            continue
+        if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            try:
+                date.fromisoformat(value)
+                continue
+            except ValueError:
+                pass
+        _issue(issues, "error", f"{path}:{key}", "DATE requires a calendar day as a YYYY-MM-DD string or null.")
 
 
 def _validate_filter_object(item: dict[str, Any], where: str, issues: list[ValidationIssue]) -> None:
@@ -1645,6 +1666,8 @@ def _validate_app_bar_settings(
                         f"{where}:optionsSource.serverlessFunctionName",
                         f"Unknown local function '{fn_name}'.",
                     )
+        elif field_type == "DATE":
+            _validate_date_setting(item, where, issues)
         elif field_type == "SECRET":
             if item.get("defaultValue") is not None or item.get("value") is not None:
                 _issue(
