@@ -61,12 +61,11 @@ def resolve_app_root(
 ) -> Path:
     if app_file:
         path = resolve_app_file_path(app_file)
-        # .../src/app/app.caraer.yaml|json → workspace root is parents[2]
-        if path.parent.name == "app" and path.name.startswith("app.caraer."):
-            return path.parents[2]
         try:
             return find_project_root(path.parent)
         except FileNotFoundError:
+            if path.parent.name == "app" and path.name.startswith("app.caraer."):
+                return path.parents[2]
             return path.parent
     return find_project_root(start)
 
@@ -125,7 +124,7 @@ def ensure_linked(
         response = projects_api.create_or_get_project(client, resolved, config.name)
         data = response.get("data") or {}
         project_uuid = data.get("uuid") or project_uuid
-        if data.get("appUuid"):
+        if data.get("appUuid") and str(data["appUuid"]) != config.appUuid:
             config.appUuid = str(data["appUuid"])
             save_project_config(workspace_file(root), config)
     except ApiError:
@@ -572,14 +571,14 @@ def _deploy_has_full_reconcile(functions_result: dict[str, Any]) -> bool:
     )
 
 
-def validate_before_push(root: Path) -> None:
+def validate_before_push(root: Path, *, generate_files: bool = True) -> None:
     """Cancel before any remote work when local app validation fails."""
     from caraer_cli.formatters.output import print_error, print_warning
     from caraer_cli.formatters.progress import progress_step
     from caraer_cli.project.validate_app import validate_local_app
 
     with progress_step("Validating local app"):
-        report = validate_local_app(root)
+        report = validate_local_app(root, generate_files=generate_files)
         for issue in report.issues:
             emit = print_error if issue.severity == "error" else print_warning
             emit(f"{issue.path}: {issue.message}")
@@ -949,12 +948,20 @@ def pull_app_full(
     existing_app_file: str | None = None,
     force: bool = True,
 ) -> dict[str, Any]:
+    remote = apps_api.fetch_app(client, app_uuid).get("data")
+    if not isinstance(remote, dict):
+        raise ValueError("Remote app payload was not an object.")
+    if remote.get("repositoryLinked") is True:
+        from caraer_cli.project import repository
+        return repository.pull(client, remote.get("uuid") or app_uuid, directory=directory,
+                               file=file, existing_app_file=existing_app_file)
     payload, app_file = pull_remote_app(
         client,
         app_uuid,
         file=file,
         directory=directory,
         existing_app_file=existing_app_file,
+        remote_data=remote,
         force=force,
     )
     # Prefer the canonical UUID from the remote payload (name/slug args may resolve).

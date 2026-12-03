@@ -279,7 +279,7 @@ def app_version(ctx: typer.Context) -> None:
     from caraer_cli.project.schema import load_workspace
 
     app_ctx: AppContext = ctx.obj
-    root = resolve_app_root(app_file=app_ctx.profile.app_file)
+    root = resolve_app_root(app_file=app_ctx.pinned_app_file)
     client = app_ctx.api_client()
     config = load_workspace(root)
     project_uuid = require_project_uuid(client, root, config)
@@ -302,6 +302,7 @@ def app_version(ctx: typer.Context) -> None:
                     "version": item.get("version"),
                     "uuid": item.get("uuid"),
                     "status": item.get("status"),
+                    "sourceCommit": item.get("sourceCommit") or "unknown",
                     "live": bool(active_build_uuid and item.get("uuid") == active_build_uuid),
                     "releaseNotes": item.get("releaseNotes"),
                     "createdAt": item.get("createdAt"),
@@ -324,6 +325,8 @@ def app_version(ctx: typer.Context) -> None:
                 "uuid": active_build.get("uuid"),
                 "version": active_build.get("version"),
                 "status": active_build.get("status"),
+                "sourceCommit": active_build.get("sourceCommit") or "unknown",
+                "cmsPackageVersion": active_build.get("cmsPackageVersion") or "unknown",
                 "releaseNotes": active_build.get("releaseNotes"),
                 "createdAt": active_build.get("createdAt"),
             }
@@ -332,6 +335,13 @@ def app_version(ctx: typer.Context) -> None:
         ),
         "recentBuilds": recent,
     }
+    if project.get("repositoryLinked") and config.appUuid:
+        from caraer_cli.api import repository
+        from caraer_cli.errors import ApiError
+        try:
+            payload["repository"] = repository.request(client, config.appUuid)
+        except (ApiError, ValueError) as error:
+            payload["repository"] = {"linked": True, "head": "unknown", "reason": str(error)}
     if active_version:
         print_success(f"Active project build: v{active_version}")
     else:

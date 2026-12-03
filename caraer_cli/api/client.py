@@ -42,9 +42,12 @@ class CaraerApiClient:
         timeout_seconds: float | None = None,
         company_uuid: str | None = None,
         raw: bool = False,
+        github_user_token: str | None = None,
         _retried: bool = False,
     ) -> dict[str, Any] | bytes:
         headers: dict[str, str] = {"X-Request-Id": _new_request_id()}
+        if github_user_token:
+            headers["X-Caraer-GitHub-User"] = github_user_token
         if raw:
             headers["Accept"] = "application/zip"
         else:
@@ -110,6 +113,7 @@ class CaraerApiClient:
                         timeout_seconds=timeout_seconds,
                         company_uuid=company_uuid,
                         raw=raw,
+                        github_user_token=github_user_token,
                         _retried=True,
                     )
             error = parse_api_error(response.status_code, payload)

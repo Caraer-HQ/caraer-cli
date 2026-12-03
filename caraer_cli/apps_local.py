@@ -230,12 +230,12 @@ def pull_remote_app(
     directory: str | Path | None = None,
     existing_app_file: str | None = None,
     force: bool = True,
+    remote_data: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], Path]:
     """Fetch a remote app and write it to a local app.caraer.yaml."""
     from caraer_cli.project.schema import PLATFORM_VERSION, PLATFORM_VERSION_V1, PLATFORM_VERSION_V2
 
-    response = apps_api.fetch_app(client, app_uuid)
-    data = response.get("data")
+    data = remote_data if remote_data is not None else apps_api.fetch_app(client, app_uuid).get("data")
     if not isinstance(data, dict):
         raise ValueError("Remote app payload was not an object.")
     private_app = bool(data.get("privateApp"))
