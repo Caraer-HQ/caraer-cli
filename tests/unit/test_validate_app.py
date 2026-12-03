@@ -361,6 +361,17 @@ def test_validate_visible_when_is_set_needs_no_value(tmp_path: Path) -> None:
     assert report.ok
 
 
+def test_validate_workspace_form_select_settings(tmp_path: Path) -> None:
+    report = _settings_report(
+        tmp_path,
+        [
+            {"name": "primary_form", "type": "FORM_SINGLE_SELECT"},
+            {"name": "watched_forms", "type": "FORM_MULTI_SELECT"},
+        ],
+    )
+    assert report.ok
+
+
 def test_validate_filter_traits_on_object_select_ok(tmp_path: Path) -> None:
     report = _settings_report(
         tmp_path,

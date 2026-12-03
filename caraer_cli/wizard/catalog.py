@@ -163,6 +163,8 @@ SETTING_FIELD_TYPES: tuple[tuple[str, str], ...] = (
     ("SECRET", "Secret (write-only)"),
     ("SINGLE_SELECT", "Single select (static or dynamic options)"),
     ("MULTI_SELECT", "Multi select (static or dynamic options)"),
+    ("FORM_SINGLE_SELECT", "Form select (single)"),
+    ("FORM_MULTI_SELECT", "Form select (multi)"),
     ("OBJECT_SINGLE_SELECT", "Object select (single)"),
     ("OBJECT_MULTI_SELECT", "Object select (multi)"),
     ("PROPERTY_SINGLE_SELECT", "Property select (single)"),
@@ -210,6 +212,8 @@ STATIC_OPTIONS_FIELD_TYPES = frozenset(
 # Installer picks from the company schema — no creator-time options list.
 SCHEMA_PICKER_FIELD_TYPES = frozenset(
     {
+        "FORM_SINGLE_SELECT",
+        "FORM_MULTI_SELECT",
         "OBJECT_SINGLE_SELECT",
         "OBJECT_MULTI_SELECT",
         "PROPERTY_SINGLE_SELECT",

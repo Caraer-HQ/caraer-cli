@@ -41,6 +41,7 @@ _SAMPLE_VALUES: dict[str, Any] = {
     "RECORD_SINGLE_SELECT": None,
     "RECORD_MULTI_SELECT": [],
     "FORM_SINGLE_SELECT": "job-alert",
+    "FORM_MULTI_SELECT": [],
     "OBJECT_SINGLE_SELECT": "vacancy",
     "OBJECT_MULTI_SELECT": [],
     "PROPERTY_SINGLE_SELECT": "title",
@@ -105,7 +106,7 @@ def fetch_forms(client: Any, company_uuid: str) -> list[dict[str, Any]]:
     """Forms the signed-in user can pick for the given company.
 
     Loaded through the CLI so the preview never holds a token. The sidebar
-    FORM_SINGLE_SELECT picker shows these instead of asking for a uuid.
+    Form selectors show these in the local preview.
     """
     if not company_uuid:
         return []
@@ -1104,19 +1105,22 @@ def _harness_field_rows(fields_expr: str) -> str:
               ) : field.type === 'MULTI_LINE' ? (
                 <textarea id={{`f-${{field.name}}`}} name={{`f.${{field.name}}`}} rows="4">{{String(stored[field.name] ?? '')}}</textarea>
 {_harness_property_field_markup()}
-{_harness_file_field_markup()}              ) : field.type === 'FORM_SINGLE_SELECT' ? (
-                <select id={{`f-${{field.name}}`}} name={{`f.${{field.name}}`}}>
-                  <option value="">Select a form</option>
-                  {{forms.map((form) => (
-                    <option
-                      value={{form.uuid}}
-                      selected={{stored[field.name] === form.uuid || stored[field.name] === form.name}}
-                    >{{form.label || form.name || form.uuid}}</option>
-                  ))}}
-                  {{stored[field.name] && !forms.some((form) => form.uuid === stored[field.name] || form.name === stored[field.name]) && (
-                    <option value={{stored[field.name]}} selected>{{String(stored[field.name])}}</option>
-                  )}}
-                </select>
+{_harness_file_field_markup()}              ) : field.type === 'FORM_SINGLE_SELECT' || field.type === 'FORM_MULTI_SELECT' ? (
+                <Fragment>
+                  {{field.type === 'FORM_MULTI_SELECT' && <input type="hidden" name={{`f.${{field.name}}`}} value="" />}}
+                  <select id={{`f-${{field.name}}`}} name={{`f.${{field.name}}`}} multiple={{field.type === 'FORM_MULTI_SELECT'}}>
+                    {{field.type === 'FORM_SINGLE_SELECT' && <option value="">Select a form</option>}}
+                    {{forms.map((form) => (
+                      <option
+                        value={{form.uuid}}
+                        selected={{[stored[field.name]].flat().some((value) => value === form.uuid || value === form.name)}}
+                      >{{form.label || form.name || form.uuid}}</option>
+                    ))}}
+                    {{[stored[field.name]].flat().filter((value) => value && !forms.some((form) => form.uuid === value || form.name === value)).map((value) => (
+                      <option value={{String(value)}} selected>{{String(value)}}</option>
+                    ))}}
+                  </select>
+                </Fragment>
               ) : field.options ? (
                 <select id={{`f-${{field.name}}`}} name={{`f.${{field.name}}`}}
                   data-hx-original-value={{field.type === 'SINGLE_SELECT' && !field.options.some(o => o.name === stored[field.name]) && field.options.some(o => o.name === field.defaultValue) && stored[field.name] != null ? String(stored[field.name]) : undefined}}>
@@ -1984,7 +1988,11 @@ function coerce(name: string, raw: string): unknown {{
 // edits survive a reload without any server state.
 const overrides: Record<string, unknown> = {{}};
 for (const [key, value] of Astro.url.searchParams) {{
-  if (key.startsWith('f.')) overrides[key.slice(2)] = coerce(key.slice(2), value);
+  if (!key.startsWith('f.')) continue;
+  const name = key.slice(2);
+  overrides[name] = declaredFields.find((field) => field.name === name)?.type === 'FORM_MULTI_SELECT'
+    ? Astro.url.searchParams.getAll(key).filter(Boolean)
+    : coerce(name, value);
 }}
 
 const stored = {{ ...(samples[selected?.name] ?? {{}}), ...overrides }};

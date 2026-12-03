@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.19
+
+- Support `FORM_SINGLE_SELECT` and `FORM_MULTI_SELECT` in app settings and CMS
+  modules. They store a workspace form UUID or a list of form UUIDs.
+
 ## 0.1.18
 
 - Publish Caraer CLI distributions through PyPI Trusted Publishing using
