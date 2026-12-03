@@ -367,6 +367,7 @@ def validate_local_app(
     root: Path,
     *,
     strict: bool = False,
+    generate_files: bool = True,
 ) -> ValidationReport:
     """Validate a local app workspace without calling the API."""
     issues: list[ValidationIssue] = []
@@ -426,7 +427,7 @@ def validate_local_app(
     lifecycle_count = _validate_lifecycle(
         root, config, function_names, issues
     )
-    modules_count = _validate_modules(root, config, issues)
+    modules_count = _validate_modules(root, config, issues, generate_files=generate_files)
     _validate_against_json_schemas(root, config, issues)
 
     error_count = sum(1 for i in issues if i.severity == "error")
@@ -1732,6 +1733,7 @@ def _validate_modules(
     root: Path,
     config: ProjectConfig,
     issues: list[ValidationIssue],
+    *, generate_files: bool,
 ) -> int:
     """Validate CMS v2 modules and regenerate their TypeScript declarations."""
     modules = discover_local_modules(root, config)
@@ -1893,7 +1895,7 @@ def _validate_modules(
         _validate_module_frameworks(module, rel_dir, rel_config, issues)
 
     # Types are only worth writing once the shape is known to be sound.
-    if not any(i.severity == "error" and "modules/" in i.path for i in issues):
+    if generate_files and not any(i.severity == "error" and "modules/" in i.path for i in issues):
         generate_module_types(root, config)
         if modules:
             ensure_tsconfig(root)

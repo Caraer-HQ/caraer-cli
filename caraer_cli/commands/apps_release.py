@@ -111,6 +111,16 @@ def deploy_app(
     print_data(data, app_ctx.output)
 
 
+def _active_deployment(client, project_uuid: str, project: dict) -> tuple[dict, str | None]:
+    from caraer_cli.app_sync import _refresh_deploy
+
+    deploy = _refresh_deploy(client, project_uuid, project.get("activeDeployUuid"))
+    build = project.get("activeBuildUuid")
+    confirmed = bool(build and deploy.get("buildUuid") == build and deploy.get("status") == "SUCCEEDED"
+                     and deploy.get("activatedAt") is not None)
+    return deploy, build if confirmed else None
+
+
 @builds_app.command("list")
 def list_builds(ctx: typer.Context) -> None:
     """List builds for the selected app's developer project (newest first)."""
@@ -119,11 +129,12 @@ def list_builds(ctx: typer.Context) -> None:
     from caraer_cli.project.schema import load_workspace
 
     app_ctx: AppContext = ctx.obj
-    root = resolve_app_root(app_file=app_ctx.profile.app_file)
+    root = resolve_app_root(app_file=app_ctx.pinned_app_file)
     client = app_ctx.api_client()
     project_uuid = require_project_uuid(client, root, load_workspace(root))
     project = projects_api.get_project(client, project_uuid).get("data") or {}
     active_build = str(project.get("activeBuildUuid") or "")
+    _, confirmed_build = _active_deployment(client, project_uuid, project)
     rows = projects_api.list_builds(client, project_uuid).get("data") or []
     if isinstance(rows, list):
         marked = []
@@ -131,7 +142,8 @@ def list_builds(ctx: typer.Context) -> None:
             if not isinstance(item, dict):
                 continue
             row = dict(item)
-            row["live"] = bool(active_build and row.get("uuid") == active_build)
+            row["active"] = bool(active_build and row.get("uuid") == active_build)
+            row["live"] = row.get("uuid") == confirmed_build if confirmed_build else None
             # Prefer compact table columns over raw archive/manifest blobs.
             row.pop("manifestJson", None)
             row.pop("artifactGcsPath", None)
@@ -275,11 +287,11 @@ def list_deploys(ctx: typer.Context) -> None:
 def app_version(ctx: typer.Context) -> None:
     """Show the live (active) build version and recent releases."""
     from caraer_cli.api import projects as projects_api
-    from caraer_cli.app_sync import _refresh_deploy, require_project_uuid, resolve_app_root
+    from caraer_cli.app_sync import require_project_uuid, resolve_app_root
     from caraer_cli.project.schema import load_workspace
 
     app_ctx: AppContext = ctx.obj
-    root = resolve_app_root(app_file=app_ctx.profile.app_file)
+    root = resolve_app_root(app_file=app_ctx.pinned_app_file)
     client = app_ctx.api_client()
     config = load_workspace(root)
     project_uuid = require_project_uuid(client, root, config)
@@ -287,6 +299,7 @@ def app_version(ctx: typer.Context) -> None:
     builds = projects_api.list_builds(client, project_uuid).get("data") or []
     active_build_uuid = str(project.get("activeBuildUuid") or "")
     active_version = project.get("activeVersion")
+    active_deploy, confirmed_build = _active_deployment(client, project_uuid, project)
     active_build: dict[str, Any] | None = None
     recent: list[dict[str, Any]] = []
     if isinstance(builds, list):
@@ -302,21 +315,23 @@ def app_version(ctx: typer.Context) -> None:
                     "version": item.get("version"),
                     "uuid": item.get("uuid"),
                     "status": item.get("status"),
-                    "live": bool(active_build_uuid and item.get("uuid") == active_build_uuid),
+                    "sourceCommit": item.get("sourceCommit") or "unknown",
+                    "active": bool(active_build_uuid and item.get("uuid") == active_build_uuid),
+                    "live": item.get("uuid") == confirmed_build if confirmed_build else None,
                     "releaseNotes": item.get("releaseNotes"),
                     "createdAt": item.get("createdAt"),
                 }
             )
         recent = recent[:10]
 
-    active_deploy = _refresh_deploy(client, project_uuid, project.get("activeDeployUuid"))
     payload = {
         "appUuid": config.appUuid,
         "projectUuid": project_uuid,
         "activeDeployTarget": active_deploy.get("target") or "unknown",
         "activeDeployStatus": active_deploy.get("status") or "unknown",
         "selectedInstallation": project.get("selectedInstallation") or "unknown",
-        "liveVersion": active_version,
+        "activeProjectVersion": active_version or "unknown",
+        "liveVersion": (active_version or "unknown") if confirmed_build else "unknown",
         "activeBuildUuid": active_build_uuid or None,
         "activeDeployUuid": project.get("activeDeployUuid"),
         "activeBuild": (
@@ -324,6 +339,8 @@ def app_version(ctx: typer.Context) -> None:
                 "uuid": active_build.get("uuid"),
                 "version": active_build.get("version"),
                 "status": active_build.get("status"),
+                "sourceCommit": active_build.get("sourceCommit") or "unknown",
+                "cmsPackageVersion": active_build.get("cmsPackageVersion") or "unknown",
                 "releaseNotes": active_build.get("releaseNotes"),
                 "createdAt": active_build.get("createdAt"),
             }
@@ -332,6 +349,13 @@ def app_version(ctx: typer.Context) -> None:
         ),
         "recentBuilds": recent,
     }
+    if project.get("repositoryLinked") and config.appUuid:
+        from caraer_cli.api import repository
+        from caraer_cli.errors import ApiError
+        try:
+            payload["repository"] = repository.request(client, config.appUuid)
+        except (ApiError, ValueError) as error:
+            payload["repository"] = {"linked": True, "head": "unknown", "reason": str(error)}
     if active_version:
         print_success(f"Active project build: v{active_version}")
     else:

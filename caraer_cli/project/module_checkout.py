@@ -37,7 +37,8 @@ def remember(root: Path, app_uuid: str, version: str) -> None:
     save_state(root, state)
 
 
-def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, Any]) -> None:
+def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, Any], *,
+            replace_package_dependencies: bool = False) -> None:
     version = data["version"]
     if version:
         directory = modules_dir(root, config.srcDir)
@@ -63,6 +64,11 @@ def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, An
                     if not member.name.startswith("package/modules/") or member.isdir():
                         continue
                     relative = member.name.removeprefix("package/modules/")
+                    if replace_package_dependencies and any(
+                        part in {".git", ".caraer", ".env", ".npmrc"} or part.startswith(".env.")
+                        for part in relative.split("/")
+                    ):
+                        raise ValueError("The CMS package contains a private file that cannot be imported into Git.")
                     if not member.isfile() or any(p in {"", ".", ".."} for p in relative.split("/")) or "\\" in relative:
                         raise ValueError("Invalid path in CMS package.")
                     total += member.size
@@ -81,10 +87,15 @@ def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, An
             if names != set(data["modules"]):
                 raise ValueError("CMS package module entries differ from the registered catalog.")
             package_path = root / "package.json"
-            if dependencies:
+            update_package = bool(dependencies) or (replace_package_dependencies and package_path.exists())
+            if update_package:
                 if package_path.is_symlink():
                     raise ValueError("Invalid project package.json path.")
                 project = json.loads(package_path.read_text()) if package_path.exists() else {}
+                if replace_package_dependencies:
+                    from caraer_cli.project.modules_publish import read_app_dependencies
+                    for name in read_app_dependencies(root):
+                        project["dependencies"].pop(name)
                 project.setdefault("dependencies", {}).update(dependencies)
                 merged = Path(temp) / "package.json"
                 merged.write_text(json.dumps(project, indent=2) + "\n")
@@ -94,7 +105,7 @@ def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, An
             try:
                 staged.rename(directory)
                 generate_module_types(root, config)
-                if dependencies:
+                if update_package:
                     merged.replace(package_path)
             except Exception:
                 if directory.exists():

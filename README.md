@@ -268,6 +268,10 @@ caraer apps delete --yes      # no prompt
 Uninstall is a different action: it removes one company's install and leaves
 the app in place. Delete is creator-company only, and only for private apps.
 
+## Optional GitHub source
+
+An app uses the regular Caraer workflow until a developer in its owning company explicitly links a GitHub repository. The link can point at the repository root or one app folder in a monorepo. A linked pull checks out the branch. A linked push releases the reviewed Git commit. [GitHub setup, releases and CMS reconciliation](docs/repositories.md)
+
 ## App pieces
 
 Each piece is a file under `src/app/` that points at a function, except CMS

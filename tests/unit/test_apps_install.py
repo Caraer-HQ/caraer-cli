@@ -95,6 +95,7 @@ def test_push_without_company_skips_install(
     )
     monkeypatch.chdir(root)
     with (
+        patch("caraer_cli.api.apps.fetch_app", return_value={"data": {"uuid": "app-1"}}),
         patch("caraer_cli.commands.apps._confirm_push_plan", return_value=True),
         patch(
             "caraer_cli.commands.apps._run_push",
@@ -187,6 +188,7 @@ def test_push_installs_when_company_selected(
     )
     monkeypatch.chdir(root)
     with (
+        patch("caraer_cli.api.apps.fetch_app", return_value={"data": {"uuid": "app-1"}}),
         patch("caraer_cli.commands.apps._confirm_push_plan", return_value=True),
         patch(
             "caraer_cli.commands.apps._run_push",
@@ -222,6 +224,7 @@ def test_push_wait_and_no_deploy_pass_through(
     )
     monkeypatch.chdir(root)
     with (
+        patch("caraer_cli.api.apps.fetch_app", return_value={"data": {"uuid": "app-1"}}),
         patch("caraer_cli.commands.apps._confirm_push_plan", return_value=True),
         patch(
             "caraer_cli.commands.apps._run_push",
@@ -283,7 +286,7 @@ def test_push_validates_before_a_successful_dry_run(tmp_path):
     )
     stages = []
 
-    def validate(_root):
+    def validate(_root, **kwargs):
         stages.append("validate")
         return ValidationReport(
             ok=True, root=str(_root),
@@ -359,6 +362,7 @@ def test_push_website_wait_controls_exit_code(tmp_path, monkeypatch, status, exi
     )
     monkeypatch.chdir(root)
     with (
+        patch("caraer_cli.api.apps.fetch_app", return_value={"data": {"uuid": "app-1"}}),
         patch("caraer_cli.commands.apps._confirm_push_plan", return_value=True),
         patch("caraer_cli.commands.apps._run_push", return_value={
             "appUuid": "app-1", "cmsModules": {"published": True, "version": "2.0.0"},
