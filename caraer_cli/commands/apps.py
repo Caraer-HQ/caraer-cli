@@ -38,13 +38,14 @@ app = typer.Typer(help="App lifecycle commands.", no_args_is_help=True)
 # Nested command groups.
 from caraer_cli.commands import apps_add  # noqa: E402
 from caraer_cli.commands import apps_local  # noqa: E402
-from caraer_cli.commands import apps_release  # noqa: E402
+from caraer_cli.commands import apps_release, apps_repo  # noqa: E402
 from caraer_cli.commands import installation as installation_cmds  # noqa: E402
 from caraer_cli.commands.deprecation import register_deprecated_leaf_alias  # noqa: E402
 
 app.add_typer(apps_add.add_app, name="add")
 app.add_typer(apps_local.local_app, name="local")
 app.add_typer(apps_release.release_app, name="release")
+app.add_typer(apps_repo.repo_app, name="repo")
 app.add_typer(installation_cmds.state_app, name="state")
 app.add_typer(installation_cmds.secrets_app, name="secrets")
 app.add_typer(installation_cmds.jobs_app, name="jobs")
@@ -716,6 +717,8 @@ def pull_app(
     if select:
         _save_selection(app_ctx, app_uuid=selected_uuid, app_file=str(result["app_file"]))
     print_success(f"Pulled app '{selected_uuid}' to {result['app_file']}")
+    if result.get("needsReconciliation"):
+        print_warning("The CMS catalog advanced. Use 'caraer apps repo reconcile' before release.")
     print_data(result, app_ctx.output)
 
 
@@ -994,13 +997,23 @@ def push_public(
     selected_file = file or app_ctx.pinned_app_file
     root = _require_app_root(selected_file)
     try:
-        validate_before_push(root)
+        validate_before_push(root, generate_files=False)
     except ValueError as exc:
         print_error(str(exc))
         raise typer.Exit(code=1) from None
-    _maybe_upgrade_layout_on_push(
-        root, upgrade=upgrade, yes=yes, dry_run=dry_run
-    )
+    config = load_workspace(root)
+    client = app_ctx.api_client()
+    linked_uuid = app_uuid or config.appUuid
+    remote = apps_api.fetch_app(client, linked_uuid)["data"] if linked_uuid else {}
+    repository_linked = remote.get("repositoryLinked") is True
+    if repository_linked:
+        if patch or upgrade or legacy_functions:
+            raise typer.BadParameter("Commit layout and manifest changes before releasing the linked repository.")
+        linked_uuid = remote.get("uuid") or linked_uuid
+    else:
+        _maybe_upgrade_layout_on_push(
+            root, upgrade=upgrade, yes=yes, dry_run=dry_run
+        )
     if target == "sandbox":
         print_warning(
             "Sandbox target isolates Neo4j data via X-Caraer-Sandbox-Uuid, "
@@ -1008,9 +1021,7 @@ def push_public(
         )
     company = app_ctx.profile.company_uuid
     interactive = sys.stdin.isatty() and sys.stdout.isatty() and not yes and not dry_run
-    client = app_ctx.api_client()
     if publish_to_all or interactive:
-        config = load_workspace(root)
         eligible = (
             deploy and not legacy_functions and target == "production"
             and not app_ctx.profile.sandbox_uuid
@@ -1019,7 +1030,6 @@ def push_public(
         private = config.privateApp
         linked_uuid = app_uuid or config.appUuid
         if eligible and linked_uuid:
-            remote = apps_api.fetch_app(client, linked_uuid).get("data")
             private = apps_api.is_private_remote(remote)
         eligible = eligible and not private
         if publish_to_all and not eligible:
@@ -1049,38 +1059,48 @@ def push_public(
         config = load_workspace(root)
         if not any(module.config and module.entry.is_file() for module in discover_local_modules(root, config)):
             raise typer.BadParameter("--wait-for-website requires CMS modules in the app.")
-    if not _confirm_push_plan(
-        app_ctx,
-        client,
-        root,
-        app_uuid=app_uuid,
-        delete_missing=delete_missing,
-        dry_run=dry_run,
-        yes=yes,
-        confirm_message=(
-            "Proceed with push and require review from all installed companies?"
-            if publish_to_all else "Proceed with push?"
-        ),
-        extra_dry_run=extra,
-    ):
-        return
-    result = _run_push(
-        app_ctx,
-        root=root,
-        selected_file=selected_file,
-        app_uuid=app_uuid,
-        patch=patch,
-        deploy=deploy,
-        wait=wait,
-        version=version,
-        release_notes=release_notes,
-        yes=yes,
-        delete_missing=delete_missing,
-        legacy_functions=legacy_functions,
-        target=target,
-        retire_module=retire_module,
-        publish_to_all=publish_to_all,
-    )
+    if repository_linked:
+        result = apps_repo.push(app_ctx, client, root, linked_uuid, version=version, notes=release_notes,
+                                target=target, deploy=deploy, prune=delete_missing, retire=retire_module or [],
+                                publish_to_all=publish_to_all, dry_run=dry_run, yes=yes, wait=wait)
+        if result is None:
+            return
+        if not deploy:
+            print_data(result, app_ctx.output)
+            return
+    else:
+        if not _confirm_push_plan(
+            app_ctx,
+            client,
+            root,
+            app_uuid=app_uuid,
+            delete_missing=delete_missing,
+            dry_run=dry_run,
+            yes=yes,
+            confirm_message=(
+                "Proceed with push and require review from all installed companies?"
+                if publish_to_all else "Proceed with push?"
+            ),
+            extra_dry_run=extra,
+        ):
+            return
+        result = _run_push(
+            app_ctx,
+            root=root,
+            selected_file=selected_file,
+            app_uuid=app_uuid,
+            patch=patch,
+            deploy=deploy,
+            wait=wait,
+            version=version,
+            release_notes=release_notes,
+            yes=yes,
+            delete_missing=delete_missing,
+            legacy_functions=legacy_functions,
+            target=target,
+            retire_module=retire_module,
+            publish_to_all=publish_to_all,
+        )
     from caraer_cli.formatters.output import PushProgress
 
     installed_uuid = str(result.get("appUuid") or "")
@@ -1190,7 +1210,8 @@ def validate_app(
             "No app folder found. Pass --file, select a local app, or cd into an app directory."
         ) from None
 
-    report = validate_local_app(root, strict=strict)
+    from caraer_cli.project.repository import clean_validation
+    report = validate_local_app(root, strict=strict, generate_files=not clean_validation(root))
     payload = report.to_dict()
     if app_ctx.output == "table":
         if report.issues:
