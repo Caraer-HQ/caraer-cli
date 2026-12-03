@@ -459,7 +459,7 @@ def prompt_setting_field(
 
     if resolved_type in SCHEMA_PICKER_FIELD_TYPES:
         console.print(
-            "[dim]Installer picks the object/property at install time — "
+            "[dim]Installer picks the form, object or property at install time — "
             "no static options needed.[/dim]"
         )
         return field

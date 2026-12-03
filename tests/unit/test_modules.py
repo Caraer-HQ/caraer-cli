@@ -360,7 +360,7 @@ def test_codegen_narrows_selects_and_nulls_optional_fields(tmp_path: Path) -> No
     assert "enabled: boolean;" in types
 
 
-def test_codegen_maps_form_single_select_to_string(tmp_path: Path) -> None:
+def test_codegen_maps_form_selects_to_uuid_and_uuid_list(tmp_path: Path) -> None:
     root = _workspace(tmp_path)
     _write_module(
         root,
@@ -371,6 +371,7 @@ def test_codegen_maps_form_single_select_to_string(tmp_path: Path) -> None:
             "kind": "section",
             "fields": [
                 {"name": "form", "label": "Form", "type": "FORM_SINGLE_SELECT", "required": True},
+                {"name": "forms", "label": "Forms", "type": "FORM_MULTI_SELECT", "required": True},
             ],
         },
     )
@@ -378,6 +379,7 @@ def test_codegen_maps_form_single_select_to_string(tmp_path: Path) -> None:
     types = render_module_types(module)
 
     assert "form: string;" in types
+    assert "forms: string[];" in types
 
 
 def test_codegen_maps_repeatable_to_array_of_items(tmp_path: Path) -> None:

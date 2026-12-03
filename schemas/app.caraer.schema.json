@@ -374,13 +374,14 @@
             "IMAGE",
             "COLOR",
             "FORM_SINGLE_SELECT",
+            "FORM_MULTI_SELECT",
             "REPEATABLE",
             "SECRET",
             "MARKDOWN",
             "INFO",
             "ACTION"
           ],
-          "description": "SINGLE_SELECT / MULTI_SELECT may use static options or a SERVERLESS optionsSource (see google_calendars). OBJECT_* and PROPERTY_* pick from the company schema. MAPPING maps properties between objects. ACTION is a button that runs a serverless function without saving."
+          "description": "SINGLE_SELECT / MULTI_SELECT may use static options or a SERVERLESS optionsSource (see google_calendars). OBJECT_* and PROPERTY_* pick from the company schema. FORM_SINGLE_SELECT stores one form UUID and FORM_MULTI_SELECT stores a list of form UUIDs from the current workspace. MAPPING maps properties between objects. ACTION is a button that runs a serverless function without saving."
         },
         "required": { "type": "boolean" },
         "helpText": { "type": "string" },
