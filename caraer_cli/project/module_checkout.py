@@ -11,6 +11,7 @@ from pathlib import Path
 
 from caraer_cli.api.client import CaraerApiClient
 from caraer_cli.project.schema import ProjectConfig
+from caraer_cli.project.modules_codegen import generate_module_types
 from caraer_cli.project.paths import modules_dir
 from caraer_cli.project.state import load_state, save_state
 
@@ -92,9 +93,10 @@ def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, An
                 directory.rename(old)
             try:
                 staged.rename(directory)
+                generate_module_types(root, config)
                 if dependencies:
                     merged.replace(package_path)
-            except OSError:
+            except Exception:
                 if directory.exists():
                     shutil.rmtree(directory)
                 if old.exists():

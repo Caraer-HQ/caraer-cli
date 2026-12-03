@@ -373,6 +373,7 @@ def publish_modules(
     private: bool = False,
     company: str | None = None,
     client: Any | None = None,
+    expected_catalog_version: str | None = None,
     retire_modules: list[str] | None = None,
     publish_to_all: bool = False,
 ) -> dict[str, Any]:
@@ -417,6 +418,8 @@ def publish_modules(
 
         if config.appUuid and client is not None:
             from caraer_cli.project import module_checkout
+            if expected_catalog_version is None:
+                expected_catalog_version = module_checkout.baseline(root, config.appUuid)
             tarball = pack_tarball(staging)
             modules_api.publish_module_package(
                 client,
@@ -427,7 +430,7 @@ def publish_modules(
                     "releaseNotes": release_notes,
                     "modules": summary["modules"],
                     "retireModules": retire_modules or [],
-                    "expectedCatalogVersion": module_checkout.baseline(root, config.appUuid),
+                    "expectedCatalogVersion": expected_catalog_version,
                     "tarballBase64": base64.b64encode(tarball.read_bytes()).decode("ascii"),
                     "filename": tarball.name,
                 },

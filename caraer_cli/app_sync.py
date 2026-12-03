@@ -616,6 +616,8 @@ def push_app(
 
     config = load_workspace(root)
 
+    expected_catalog_version = ""
+
     # Create remote app when unlinked but local manifest exists.
     if not (app_uuid or config.appUuid):
         progress.start("Creating remote app from local manifest")
@@ -629,7 +631,8 @@ def push_app(
         local_names = {m.name for m in discover_local_modules(root, config) if m.config and m.entry.is_file()}
         if local_names or retire_modules:
             current = module_checkout.read_source(client, config.appUuid, download=False)
-            if current["version"] != module_checkout.baseline(root, config.appUuid):
+            expected_catalog_version = module_checkout.baseline(root, config.appUuid)
+            if current["version"] != expected_catalog_version:
                 raise ValueError("CMS catalog changed. Save your edits, pull, and reapply them.")
             if set(current["modules"]) - local_names != set(retire_modules or []):
                 raise ValueError("Confirm each missing module with --retire-module NAME.")
@@ -724,7 +727,8 @@ def push_app(
         functions_result=functions_result,
         version=version,
         release_notes=release_notes,
-        **({"retire_modules": retire_modules} if retire_modules else {}),
+        retire_modules=retire_modules,
+        expected_catalog_version=expected_catalog_version,
         publish_to_all=publish_to_all,
     )
     progress.finish()
@@ -754,6 +758,7 @@ def push_cms_modules(
     functions_result: dict[str, Any] | None = None,
     version: str | None = None,
     release_notes: str | None = None,
+    expected_catalog_version: str | None = None,
     retire_modules: list[str] | None = None,
     publish_to_all: bool = False,
 ) -> dict[str, Any]:
@@ -790,7 +795,9 @@ def push_cms_modules(
             "reason": "No build version available to publish modules against.",
         }
 
-    previous = baseline(root, config.appUuid)
+    if expected_catalog_version is None:
+        expected_catalog_version = baseline(root, config.appUuid)
+    previous = expected_catalog_version
     if is_semver(previous) and not is_greater(resolved_version, previous):
         resolved_version = bump_patch(previous)
     resolved_notes = release_notes or _resolved_release_notes(functions_result)
@@ -804,7 +811,8 @@ def push_cms_modules(
         private=bool(config.privateApp),
         company=_selected_company_subdomain(client),
         client=client,
-        **({"retire_modules": retire_modules} if retire_modules else {}),
+        retire_modules=retire_modules,
+        expected_catalog_version=expected_catalog_version,
         publish_to_all=publish_to_all,
     )
 
