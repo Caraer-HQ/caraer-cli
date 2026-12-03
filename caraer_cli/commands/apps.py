@@ -693,8 +693,8 @@ def pull_app(
     Refreshing the same selected app reuses that folder. Pulling a different
     app creates a new folder named after the app (sibling of the current
     project when you are inside one). After the manifest is written, the
-    currently deployed build archive is downloaded and extracted so functions
-    and CMS modules match that deploy.
+    deployed archive supplies the project files. The current CMS catalog
+    supplies the independently published module source.
     """
     from caraer_cli.app_sync import pull_app_full
 
@@ -857,6 +857,7 @@ def _run_push(
     delete_missing: bool,
     legacy_functions: bool,
     target: str,
+    retire_module: list[str] | None = None,
     publish_to_all: bool = False,
 ) -> dict[str, Any]:
     from caraer_cli.app_sync import push_app
@@ -877,6 +878,7 @@ def _run_push(
             version=version,
             release_notes=release_notes,
             interactive=not yes,
+            retire_modules=retire_module or [],
             publish_to_all=publish_to_all,
         )
     except WizardCancelled:
@@ -959,6 +961,7 @@ def push_public(
         "--legacy-functions",
         help="Sync functions via create/update APIs instead of a build.",
     ),
+    retire_module: list[str] | None = typer.Option(None, "--retire-module", help="Confirm removal of this CMS module. Repeat for each removal."),
     publish_to_all: bool = typer.Option(
         False,
         "--publish-to-all",
@@ -1075,6 +1078,7 @@ def push_public(
         delete_missing=delete_missing,
         legacy_functions=legacy_functions,
         target=target,
+        retire_module=retire_module,
         publish_to_all=publish_to_all,
     )
     from caraer_cli.formatters.output import PushProgress

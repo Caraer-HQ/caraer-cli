@@ -114,6 +114,7 @@ def test_push_app_pipeline_order(tmp_path: Path, publish_to_all: bool) -> None:
         return {"pushed": 0, "skipped": True}
 
     client = MagicMock()
+    client.request.return_value = {"data": {"version": "", "modules": []}}
     with (
         patch("caraer_cli.app_sync.ensure_linked", side_effect=lambda c, r, cfg, **k: cfg),
         patch("caraer_cli.app_sync.push_manifest", side_effect=track_manifest),

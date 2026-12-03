@@ -605,6 +605,7 @@ def push_app(
     version: str | None = None,
     release_notes: str | None = None,
     interactive: bool = True,
+    retire_modules: list[str] | None = None,
     publish_to_all: bool = False,
 ) -> dict[str, Any]:
     from caraer_cli.formatters.output import PushProgress, print_success, print_warning
@@ -623,6 +624,17 @@ def push_app(
         manifest_result = created
     else:
         config = ensure_linked(client, root, config, app_uuid=app_uuid)
+        from caraer_cli.project import module_checkout
+        from caraer_cli.project.modules_sync import discover_local_modules
+        local_names = {m.name for m in discover_local_modules(root, config) if m.config and m.entry.is_file()}
+        if local_names or retire_modules:
+            current = module_checkout.read_source(client, config.appUuid, download=False)
+            if current["version"] != module_checkout.baseline(root, config.appUuid):
+                raise ValueError("CMS catalog changed. Save your edits, pull, and reapply them.")
+            if set(current["modules"]) - local_names != set(retire_modules or []):
+                raise ValueError("Confirm each missing module with --retire-module NAME.")
+            if retire_modules and not local_names:
+                raise ValueError("Retiring the final module requires an explicit catalog replacement.")
         progress.start("Pushing app manifest")
         # Soft resolve: settings always; lifecycle/app-bars wait for function UUIDs.
         manifest_result = push_manifest(
@@ -712,6 +724,7 @@ def push_app(
         functions_result=functions_result,
         version=version,
         release_notes=release_notes,
+        **({"retire_modules": retire_modules} if retire_modules else {}),
         publish_to_all=publish_to_all,
     )
     progress.finish()
@@ -741,6 +754,7 @@ def push_cms_modules(
     functions_result: dict[str, Any] | None = None,
     version: str | None = None,
     release_notes: str | None = None,
+    retire_modules: list[str] | None = None,
     publish_to_all: bool = False,
 ) -> dict[str, Any]:
     """Publish CMS modules to the registry and register the catalog.
@@ -764,8 +778,8 @@ def push_cms_modules(
     if not app_name:
         return {"modules": len(modules), "published": False, "reason": "App has no name."}
 
-    # Modules version in lockstep with the app build, so a company that pins an
-    # app version gets exactly the modules that shipped with it.
+    from caraer_cli.project.module_checkout import baseline
+    from caraer_cli.project.release import bump_patch, is_greater, is_semver
     resolved_version = version or _resolved_build_version(functions_result, root)
     if not resolved_version:
         if publish_to_all:
@@ -776,6 +790,9 @@ def push_cms_modules(
             "reason": "No build version available to publish modules against.",
         }
 
+    previous = baseline(root, config.appUuid)
+    if is_semver(previous) and not is_greater(resolved_version, previous):
+        resolved_version = bump_patch(previous)
     resolved_notes = release_notes or _resolved_release_notes(functions_result)
     print_success(f"Publishing {len(modules)} CMS module(s) at v{resolved_version}…")
     summary = publish_modules(
@@ -787,6 +804,7 @@ def push_cms_modules(
         private=bool(config.privateApp),
         company=_selected_company_subdomain(client),
         client=client,
+        **({"retire_modules": retire_modules} if retire_modules else {}),
         publish_to_all=publish_to_all,
     )
 
@@ -990,7 +1008,12 @@ def pull_app_full(
         oauth_result = {"count": pull_external_oauth_providers(client, root, config)}
     except Exception as exc:  # noqa: BLE001
         oauth_result = {"providers": [], "error": str(exc)}
+    from caraer_cli.project import module_checkout
+    module_checkout.remember(root, linked_uuid, "")
+    catalog = module_checkout.read_source(client, linked_uuid, download=True)
     source_result = restore_deployed_source(client, root)
+    module_checkout.restore(root, load_workspace(root), linked_uuid, catalog)
+    source_result["cmsCatalogVersion"] = catalog["version"]
     return {
         "appUuid": linked_uuid,
         "app_file": str(app_file),

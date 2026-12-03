@@ -1,0 +1,87 @@
+"""Restore and track the independent CMS module catalog in a developer checkout."""
+
+import base64
+import io
+import json
+import shutil
+import tarfile
+import tempfile
+from pathlib import Path
+
+from caraer_cli.project.paths import modules_dir
+from caraer_cli.project.state import load_state, save_state
+
+
+def read_source(client, app_uuid, *, download):
+    data = client.request("GET", f"/api/v2/apps/{app_uuid}/cms-modules/source",
+                          params={"download": str(download).lower()}).get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("version"), str):
+        raise ValueError("Could not read the CMS catalog revision.")
+    return data
+
+
+def baseline(root, app_uuid):
+    saved = load_state(root).get("cmsCatalog") or {}
+    return saved.get("version", "") if saved.get("appUuid") == app_uuid else ""
+
+
+def remember(root, app_uuid, version):
+    state = load_state(root)
+    state["cmsCatalog"] = {"appUuid": app_uuid, "version": version}
+    save_state(root, state)
+
+
+def restore(root, config, app_uuid, data):
+    version = data["version"]
+    if version:
+        directory = modules_dir(root, config.srcDir)
+        if root.resolve() not in directory.resolve().parents or directory.is_symlink():
+            raise ValueError("Invalid module directory.")
+        directory.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=directory.parent) as temp:
+            staged = Path(temp) / "modules"
+            staged.mkdir()
+            raw = base64.b64decode(data["tarballBase64"], validate=True)
+            with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
+                package = json.load(archive.extractfile("package/package.json"))
+                if (package["name"], package["version"]) != (data["package"], version):
+                    raise ValueError("CMS package does not match the catalog.")
+                dependencies = package.get("dependencies", {})
+                if not isinstance(dependencies, dict):
+                    raise ValueError("Invalid CMS package dependencies.")
+                total = 0
+                for member in archive:
+                    if not member.name.startswith("package/modules/") or member.isdir():
+                        continue
+                    relative = member.name.removeprefix("package/modules/")
+                    if not member.isfile() or any(p in {"", ".", ".."} for p in relative.split("/")) or "\\" in relative:
+                        raise ValueError("Invalid path in CMS package.")
+                    total += member.size
+                    if total > 256 * 1024 * 1024:
+                        raise ValueError("CMS source exceeds the checkout limit.")
+                    target = staged / relative
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with target.open("xb") as output:
+                        shutil.copyfileobj(archive.extractfile(member), output)
+            package_path = root / "package.json"
+            if dependencies:
+                if package_path.is_symlink():
+                    raise ValueError("Invalid project package.json path.")
+                project = json.loads(package_path.read_text()) if package_path.exists() else {}
+                project.setdefault("dependencies", {}).update(dependencies)
+                merged = Path(temp) / "package.json"
+                merged.write_text(json.dumps(project, indent=2) + "\n")
+            old = Path(temp) / "previous"
+            if directory.exists():
+                directory.rename(old)
+            try:
+                staged.rename(directory)
+                if dependencies:
+                    merged.replace(package_path)
+            except OSError:
+                if directory.exists():
+                    shutil.rmtree(directory)
+                if old.exists():
+                    old.rename(directory)
+                raise
+    remember(root, app_uuid, version)
