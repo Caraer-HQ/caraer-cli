@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.1.19
+
+- `caraer apps pull` includes the current published CMS modules. Push checks
+  the catalog revision and requires each deliberately retired module to be named.
+- Optionally link an app to a GitHub repository, branch and folder with
+  `caraer apps repo link`, then release a reviewed commit with `caraer apps push`.
+- `caraer apps release version` reports the deployment target and the selected
+  company's installation version when the backend can verify it.
+
 ## 0.1.18
 
 - Publish Caraer CLI distributions through PyPI Trusted Publishing using
