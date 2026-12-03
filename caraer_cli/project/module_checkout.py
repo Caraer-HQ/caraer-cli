@@ -71,11 +71,14 @@ def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, An
                     target.parent.mkdir(parents=True, exist_ok=True)
                     with target.open("xb") as output:
                         shutil.copyfileobj(archive.extractfile(member), output)
-            for name in data["modules"]:
-                if "/" in name or name.startswith(".") or not any(
-                    (staged / name / entry).is_file() for entry in ("index.astro", name + ".astro")
-                ):
-                    raise ValueError("CMS package is missing a catalog module entry.")
+            names = {
+                child.name for child in staged.iterdir()
+                if child.is_dir() and not child.name.startswith("_") and any(
+                    (child / entry).is_file() for entry in ("index.astro", child.name + ".astro")
+                )
+            }
+            if names != set(data["modules"]):
+                raise ValueError("CMS package module entries differ from the registered catalog.")
             package_path = root / "package.json"
             if dependencies:
                 if package_path.is_symlink():
