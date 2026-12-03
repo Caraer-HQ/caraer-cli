@@ -13,7 +13,15 @@ caraer apps repo link "$APP_UUID" acme/platform-apps --branch main --path apps/s
 caraer apps repo link "$APP_UUID" acme/platform-apps --branch main --path apps/site
 ```
 
-The review lists project-file differences, module-file differences and names found in the deployed root `.env`. Check how deployment supplies the required environment variables before adopting the repository. The repository build excludes local environment files. Use `--accept-project-differences` after reviewing intentional project differences. CMS differences require reconciling the published module source before the link can be accepted. A changed branch head, active build or catalog invalidates an earlier review.
+The review lists project-file differences, module-file differences and names found in the deployed root `.env`. You can inspect the contents before linking from an existing repository checkout:
+
+```bash
+REVIEW_ROOT="$(mktemp -d)"
+caraer apps pull "$APP_UUID" --dir "$REVIEW_ROOT/current" --no-select
+git diff --no-index -- "$REVIEW_ROOT/current/src/app" ./apps/site/src/app
+```
+
+Substitute each workspace’s configured source directory for `src`. Check how deployment supplies the required environment variables before adopting the repository. The repository build excludes local environment files. Use `--accept-project-differences` after reviewing intentional project differences. CMS differences require reconciling the published module source before the link can be accepted. A changed branch head, active build or catalog invalidates an earlier review.
 
 ## Develop and release
 
@@ -36,7 +44,7 @@ caraer apps release builds list
 
 The server uses the reviewed commit and app path for the project archive and CMS package. The preview lists the commit, target, versions, module names and retirements. A release must name each deliberately removed module with `--retire-module NAME`. Use `--no-deploy` for a build-only linked push. A merge alone never starts a Caraer release. A v2 deploy can initially be pending. Use `--wait` to wait for runtime readiness before publishing CMS modules. If a request is interrupted, retry the same commit, version and target. An accepted build can be reused.
 
-Release status reports the linked branch head, the active project build's commit, deployment target and status, registered CMS revision, latest published package when available, and the selected company's installation evidence. A site's compiled package version needs a matching installation/build record. The selected company can still be pinned to an earlier release.
+Release status reports the linked branch head, the active project build's commit, deployment target and status, registered CMS revision, latest published package when available, and the selected company's installation evidence. A site's compiled package version needs a matching installation/build record. The selected company can still be pinned to an earlier release. While activation is pending, `activeProjectVersion` identifies the selected build and `liveVersion` reads `unknown`.
 
 ## Import an edit made in Caraer
 

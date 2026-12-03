@@ -136,6 +136,16 @@ def test_packer_uses_selected_app_and_separates_env_names_from_values(repo, tmp_
     assert package(tmp_path / "wrong", repo, appUuid="different").returncode != 0
 
 
+def test_adoption_requires_an_explicit_app_folder_for_monorepos(repo, tmp_path):
+    (repo / "caraer.json").write_text(json.dumps({"name": "another", "appUuid": "another-app"}))
+    git(repo, "add", "caraer.json")
+    git(repo, "commit", "-qm", "root workspace")
+    implicit = package(tmp_path / "ambiguous", repo, path=".", autoRoot="true")
+    assert implicit.returncode != 0 and "Choose --path explicitly" in implicit.stderr
+    explicit = package(tmp_path / "selected", repo, path=FOLDER)
+    assert explicit.returncode == 0, explicit.stderr
+
+
 def test_worker_packages_deliberate_final_retirement(repo, tmp_path):
     git(repo, "rm", "-rq", FOLDER + "/content/app/modules")
     git(repo, "commit", "-qm", "explicitly remove last module")

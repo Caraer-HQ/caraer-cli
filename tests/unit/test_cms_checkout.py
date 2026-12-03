@@ -148,7 +148,8 @@ def test_release_version_reports_matching_deploy_and_installation(monkeypatch):
     monkeypatch.setattr(projects, "list_builds", lambda *a: {"data": [
         {"uuid": "newer", "version": "2.0.0"}, {"uuid": "build", "version": "1.3.0", "sourceCommit": "a" * 40}]})
     monkeypatch.setattr(projects, "list_deploys", lambda *a: {"data": [
-        {"uuid": "other", "target": "production"}, {"uuid": "deploy", "target": "sandbox"}]})
+        {"uuid": "other", "target": "production"}, {"uuid": "deploy", "target": "sandbox", "status": "SUCCEEDED",
+                                                  "buildUuid": "build", "activatedAt": 17}]})
     cli = typer.Typer()
     cli.add_typer(apps.app, name="apps")
 
@@ -163,3 +164,10 @@ def test_release_version_reports_matching_deploy_and_installation(monkeypatch):
     assert '"cmsAcceptedVersion": "1.2.1"' in result.output
     assert '"latestPublishedPackage": "1.5.0"' in result.output
     assert "a" * 40 in result.output and "b" * 40 in result.output
+
+    monkeypatch.setattr(projects, "list_deploys", lambda *a: {"data": [
+        {"uuid": "deploy", "target": "sandbox", "status": "PENDING", "buildUuid": "build"}]})
+    pending = CliRunner().invoke(cli, ["apps", "release", "version"])
+    assert pending.exit_code == 0, pending.exception
+    assert '"activeProjectVersion": "1.3.0"' in pending.output
+    assert '"liveVersion": "unknown"' in pending.output

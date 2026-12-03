@@ -54,7 +54,7 @@ def review(ctx: AppContext, uuid: str, action: str, body: dict, dry_run: bool, y
 @repo_app.command()
 def link(ctx: typer.Context, app_uuid: str, repository: str,
          branch: str | None = typer.Option(None, help="Release branch (defaults to the repository default)."),
-         path: str = typer.Option(".", help="App folder relative to the repository root."),
+         path: str | None = typer.Option(None, help="App folder relative to the repository root. Required for multiple apps."),
          accept_project_differences: bool = False, dry_run: bool = False,
          yes: bool = typer.Option(False, "--yes", "-y")) -> None:
     """Compare Git with Caraer and explicitly adopt the reviewed source."""

@@ -39,12 +39,21 @@ def private_path(parts: tuple[str, ...]) -> bool:
                or p.startswith(".env.") and p != ".env.example" for p in parts)
 
 
-def extract_workspace(snapshot: Path, folder: str, root: Path) -> None:
+def extract_workspace(snapshot: Path, folder: str, root: Path, *, auto_root: bool = False) -> None:
     prefix = () if folder == "." else safe_parts(folder)
     total = 0
     with zipfile.ZipFile(snapshot) as archive:
         if len(archive.infolist()) > 100_000:
             raise ValueError("Repository contains too many entries.")
+        if auto_root:
+            folders = set()
+            for item in archive.infolist():
+                if item.filename.endswith("/caraer.json"):
+                    parts = safe_parts(item.filename)[1:-1]
+                    if not private_path(parts):
+                        folders.add("/".join(parts) or ".")
+            if len(folders) > 1:
+                raise ValueError("Multiple Caraer workspaces. Choose --path explicitly: " + ", ".join(sorted(folders)[:10]))
         for item in archive.infolist():
             if item.is_dir():
                 continue
@@ -125,7 +134,10 @@ def prepare(directory: Path) -> None:
     request = json.loads((directory / "request.json").read_text())
     root = directory / "workspace"
     root.mkdir()
-    extract_workspace(directory / "source.zip", request["path"], root)
+    extract_workspace(directory / "source.zip", request["path"], root, auto_root=request.get("autoRoot") == "true")
+    if not (root / "caraer.json").is_file():
+        raise ValueError("No caraer.json in the selected folder. Choose --path or initialize a separate workspace "
+                         "with 'caraer apps init --app-uuid APP_UUID', review it and commit its manifest.")
     raw = json.loads((root / "caraer.json").read_text())
     src = raw.get("srcDir", "src")
     safe_parts(src)
