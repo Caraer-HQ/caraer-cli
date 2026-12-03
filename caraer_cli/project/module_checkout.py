@@ -6,32 +6,37 @@ import json
 import shutil
 import tarfile
 import tempfile
+from typing import Any
 from pathlib import Path
 
+from caraer_cli.api.client import CaraerApiClient
+from caraer_cli.project.schema import ProjectConfig
 from caraer_cli.project.paths import modules_dir
 from caraer_cli.project.state import load_state, save_state
 
 
-def read_source(client, app_uuid, *, download):
+def read_source(client: CaraerApiClient, app_uuid: str, *, download: bool) -> dict[str, Any]:
     data = client.request("GET", f"/api/v2/apps/{app_uuid}/cms-modules/source",
                           params={"download": str(download).lower()}).get("data")
     if not isinstance(data, dict) or not isinstance(data.get("version"), str):
         raise ValueError("Could not read the CMS catalog revision.")
+    if not isinstance(data.get("modules"), list) or not all(isinstance(n, str) for n in data["modules"]):
+        raise ValueError("Could not read the CMS catalog module names.")
     return data
 
 
-def baseline(root, app_uuid):
+def baseline(root: Path, app_uuid: str | None) -> str:
     saved = load_state(root).get("cmsCatalog") or {}
     return saved.get("version", "") if saved.get("appUuid") == app_uuid else ""
 
 
-def remember(root, app_uuid, version):
+def remember(root: Path, app_uuid: str, version: str) -> None:
     state = load_state(root)
     state["cmsCatalog"] = {"appUuid": app_uuid, "version": version}
     save_state(root, state)
 
 
-def restore(root, config, app_uuid, data):
+def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, Any]) -> None:
     version = data["version"]
     if version:
         directory = modules_dir(root, config.srcDir)
@@ -43,7 +48,10 @@ def restore(root, config, app_uuid, data):
             staged.mkdir()
             raw = base64.b64decode(data["tarballBase64"], validate=True)
             with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
-                package = json.load(archive.extractfile("package/package.json"))
+                manifest = archive.getmember("package/package.json")
+                if not manifest.isfile() or manifest.size > 4 * 1024 * 1024:
+                    raise ValueError("Invalid CMS package manifest.")
+                package = json.load(archive.extractfile(manifest))
                 if (package["name"], package["version"]) != (data["package"], version):
                     raise ValueError("CMS package does not match the catalog.")
                 dependencies = package.get("dependencies", {})
@@ -63,6 +71,11 @@ def restore(root, config, app_uuid, data):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     with target.open("xb") as output:
                         shutil.copyfileobj(archive.extractfile(member), output)
+            for name in data["modules"]:
+                if "/" in name or name.startswith(".") or not any(
+                    (staged / name / entry).is_file() for entry in ("index.astro", name + ".astro")
+                ):
+                    raise ValueError("CMS package is missing a catalog module entry.")
             package_path = root / "package.json"
             if dependencies:
                 if package_path.is_symlink():

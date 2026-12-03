@@ -4,6 +4,8 @@ import json
 import tarfile
 from unittest.mock import MagicMock
 
+import zipfile
+
 import typer
 from typer.testing import CliRunner
 
@@ -39,6 +41,14 @@ export const manifest = { name: 'schedule', label: 'Schedule', kind: 'section', 
     remote = apps.build_public_app_placeholder(label="Demo", name="demo")
     remote.update(uuid=app_uuid, platformVersion=2)
     captured = []
+    deployed = io.BytesIO()
+    with zipfile.ZipFile(deployed, "w") as archive:
+        archive.writestr("src/app/modules/schedule/index.astro", module.replace("original", "deployed"))
+        archive.writestr("src/app/modules/obsolete/index.astro", module.replace("schedule", "obsolete"))
+        archive.writestr("src/app/shared/build.txt", "0.1.44")
+    monkeypatch.setattr(app_sync, "get_cached_project_uuid", lambda root: "project")
+    monkeypatch.setattr(app_sync.projects_api, "download_deployed_source", lambda *a: deployed.getvalue())
+    monkeypatch.setattr(app_sync.projects_api, "get_project", lambda *a: {"data": {"activeVersion": "0.1.44"}})
 
     def request(method, path, **kwargs):
         if path.endswith("/source"):
@@ -77,6 +87,9 @@ export const manifest = { name: 'schedule', label: 'Schedule', kind: 'section', 
     push = ["apps", "push", "--file", str(root), "--no-deploy", "--yes", "--version", "0.1.46"]
     result = runner.invoke(cli, pull)
     assert result.exit_code == 0, (result.output, result.exception)
+    assert (root / "src/app/shared/build.txt").read_text() == "0.1.44"
+    assert (root / "src/app/modules/schedule/index.astro").read_text() == module
+    assert not (root / "src/app/modules/obsolete").exists()
     files["modules/hero/index.astro"] = module.replace("schedule", "hero")
     catalog.update(version="0.1.52", modules=["hero", "schedule"])
     result = runner.invoke(cli, push)
@@ -93,3 +106,55 @@ export const manifest = { name: 'schedule', label: 'Schedule', kind: 'section', 
     with tarfile.open(fileobj=io.BytesIO(base64.b64decode(payload["tarballBase64"]))) as packed:
         assert packed.extractfile("package/modules/hero/index.astro").read().decode() == files["modules/hero/index.astro"]
         assert b"edited" in packed.extractfile("package/modules/schedule/index.astro").read()
+
+
+def test_invalid_package_keeps_previous_tree_and_revision(tmp_path):
+    import pytest
+    from caraer_cli.project import module_checkout
+    from caraer_cli.project.schema import ProjectConfig
+
+    config = ProjectConfig(name="demo")
+    entry = tmp_path / "src/app/modules/kept/index.astro"
+    entry.parent.mkdir(parents=True)
+    entry.write_text("previous")
+    module_checkout.remember(tmp_path, "app", "1.0.0")
+    for files in [{"modules/../outside": "no"}, {"modules/kept/asset.txt": "missing entry"}]:
+        with pytest.raises(ValueError):
+            module_checkout.restore(tmp_path, config, "app", {
+                "package": "@caraer/demo", "version": "1.0.1", "modules": ["kept"],
+                "tarballBase64": package("1.0.1", files),
+            })
+        assert entry.read_text() == "previous"
+        assert module_checkout.baseline(tmp_path, "app") == "1.0.0"
+
+
+def test_release_version_reports_matching_deploy_and_installation(monkeypatch):
+    from caraer_cli.api import projects
+    from caraer_cli.project import schema
+    from types import SimpleNamespace
+
+    profile = ProfileConfig(base_url="http://localhost", company_uuid="test-company")
+    context = AppContext(config=CliConfig(active_profile="dev", profiles={"dev": profile}),
+                         profile_name="dev", profile=profile, token="test", output="json", debug=False)
+    monkeypatch.setattr(app_sync, "require_project_uuid", lambda *a: "project")
+    monkeypatch.setattr(app_sync, "resolve_app_root", lambda **kw: ".")
+    monkeypatch.setattr(schema, "load_workspace", lambda root: SimpleNamespace(appUuid="app"))
+    install = {"companyUuid": "test-company", "version": "1.2.1", "cmsAcceptedVersion": "1.2.1"}
+    project = {"activeBuildUuid": "build", "activeDeployUuid": "deploy", "selectedInstallation": install}
+    monkeypatch.setattr(projects, "get_project", lambda *a: {"data": project})
+    monkeypatch.setattr(projects, "list_builds", lambda *a: {"data": [
+        {"uuid": "newer", "version": "2.0.0"}, {"uuid": "build", "version": "1.3.0"}]})
+    monkeypatch.setattr(projects, "list_deploys", lambda *a: {"data": [
+        {"uuid": "other", "target": "production"}, {"uuid": "deploy", "target": "sandbox"}]})
+    cli = typer.Typer()
+    cli.add_typer(apps.app, name="apps")
+
+    @cli.callback()
+    def setup(ctx: typer.Context):
+        ctx.obj = context
+
+    result = CliRunner().invoke(cli, ["apps", "release", "version"])
+    assert result.exit_code == 0, result.exception
+    assert '"activeDeployTarget": "sandbox"' in result.output
+    assert '"liveVersion": "1.3.0"' in result.output
+    assert '"cmsAcceptedVersion": "1.2.1"' in result.output
