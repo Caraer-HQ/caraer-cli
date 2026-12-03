@@ -373,6 +373,8 @@ def publish_modules(
     private: bool = False,
     company: str | None = None,
     client: Any | None = None,
+    expected_catalog_version: str | None = None,
+    retire_modules: list[str] | None = None,
     publish_to_all: bool = False,
 ) -> dict[str, Any]:
     """Stage and publish an app's modules. Returns a summary for the caller.
@@ -415,6 +417,9 @@ def publish_modules(
             return summary
 
         if config.appUuid and client is not None:
+            from caraer_cli.project import module_checkout
+            if expected_catalog_version is None:
+                expected_catalog_version = module_checkout.baseline(root, config.appUuid)
             tarball = pack_tarball(staging)
             modules_api.publish_module_package(
                 client,
@@ -424,12 +429,15 @@ def publish_modules(
                     "version": version,
                     "releaseNotes": release_notes,
                     "modules": summary["modules"],
+                    "retireModules": retire_modules or [],
+                    "expectedCatalogVersion": expected_catalog_version,
                     "tarballBase64": base64.b64encode(tarball.read_bytes()).decode("ascii"),
                     "filename": tarball.name,
                 },
                 publish_to_all=publish_to_all,
             )
             summary["published"] = True
+            module_checkout.remember(root, config.appUuid, version)
             summary["catalog"] = True
             summary["via"] = "api"
             if publish_to_all:

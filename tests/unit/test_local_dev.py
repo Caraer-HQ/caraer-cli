@@ -273,6 +273,7 @@ def test_pull_aligns_platform_version(tmp_path: Path) -> None:
     }
 
     client = MagicMock()
+    client.request.return_value = {"data": {"version": "", "modules": []}}
     with (
         patch(
             "caraer_cli.apps_local.apps_api.fetch_app",

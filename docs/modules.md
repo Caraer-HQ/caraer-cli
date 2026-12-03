@@ -153,3 +153,39 @@ Choices respect `allowedPropertyTypes` / `allowedPropertyFormats` (and their
 company's schema for the module's first `OBJECT_SINGLE_SELECT` field; sample
 mode offers sample properties. Restart the local dev server after updating
 the CLI to regenerate the preview.
+
+## Edit a module from a shared project
+
+Commit or stash local edits before pulling. Pull restores the deployed project
+archive, then replaces the module directory with the current catalog package,
+including shared files. The checkout records the revision for this app.
+
+```bash
+caraer apps pull
+# Edit the module, then inspect the plan.
+caraer apps push --dry-run
+caraer apps push
+```
+
+If another editor publishes first, save your changes, pull again, and reapply
+your edit. A stale push fails before deployment when the conflict is already
+visible. The server checks again at publication. Confirm deliberate removals
+with `--retire-module NAME` for each removed module. The package version can
+advance independently of the project build. A registry receipt alone does
+not establish which package a company accepted or its website compiled.
+
+## Check a release
+
+From the app checkout with the intended company selected, run:
+
+```bash
+caraer apps release builds list
+caraer apps release version
+caraer apps release deploys
+```
+
+The live marker identifies the active developer-project build. Match its
+deploy UUID to the target and status. Selected installation details show the
+company, installation presence, accepted CMS package pin and activated build
+version. The effective listing version uses the CMS pin when present and
+otherwise inherits the activated build. Older servers report unknown.

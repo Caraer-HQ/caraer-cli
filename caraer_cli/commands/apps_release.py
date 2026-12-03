@@ -275,7 +275,7 @@ def list_deploys(ctx: typer.Context) -> None:
 def app_version(ctx: typer.Context) -> None:
     """Show the live (active) build version and recent releases."""
     from caraer_cli.api import projects as projects_api
-    from caraer_cli.app_sync import require_project_uuid, resolve_app_root
+    from caraer_cli.app_sync import _refresh_deploy, require_project_uuid, resolve_app_root
     from caraer_cli.project.schema import load_workspace
 
     app_ctx: AppContext = ctx.obj
@@ -309,9 +309,13 @@ def app_version(ctx: typer.Context) -> None:
             )
         recent = recent[:10]
 
+    active_deploy = _refresh_deploy(client, project_uuid, project.get("activeDeployUuid"))
     payload = {
         "appUuid": config.appUuid,
         "projectUuid": project_uuid,
+        "activeDeployTarget": active_deploy.get("target") or "unknown",
+        "activeDeployStatus": active_deploy.get("status") or "unknown",
+        "selectedInstallation": project.get("selectedInstallation") or "unknown",
         "liveVersion": active_version,
         "activeBuildUuid": active_build_uuid or None,
         "activeDeployUuid": project.get("activeDeployUuid"),
@@ -329,7 +333,7 @@ def app_version(ctx: typer.Context) -> None:
         "recentBuilds": recent,
     }
     if active_version:
-        print_success(f"Live version: v{active_version}")
+        print_success(f"Active project build: v{active_version}")
     else:
-        print_success("No live version yet (deploy a build first).")
+        print_success("Active project build version unknown.")
     print_data(payload, app_ctx.output)
