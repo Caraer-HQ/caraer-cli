@@ -129,6 +129,18 @@ Ask only what blocks design:
 - External integration needs a long-lived installation key? → `API_KEY`.
 - External provider (Google, etc.)? → `externalOAuthProviders` + `${ENV}` secrets.
 
+### Choose storage and UI with the developer
+
+For data users view or edit in Caraer, start the design with a record, a standard
+preview or editor, and an app bar entry when needed. For example, Meeting Preps
+can keep its agenda and editable notes on one record per calendar occurrence.
+
+When proposing installation state, SQL, a duplicate snapshot, or custom UI, show
+the developer which requirement calls for it, such as a sync cursor, a transaction
+across app-owned rows, or coordination between concurrent writers. Identify the
+source of truth and describe how any copies stay consistent. Let the developer
+choose which design to implement when they have left the decision open.
+
 ### App authentication and installationToken
 
 For an app fully hosted on Caraer, set `authMethod: NONE` in

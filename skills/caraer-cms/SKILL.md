@@ -108,4 +108,6 @@ module source unless the user is changing the marketplace app itself.
 Use `--caraer-*` tokens, not hard-coded brand colours. Local preview:
 `caraer apps local`. Validate before push.
 
-See [reference.md](reference.md) for kinds, categories, and isolation.
+See [reference.md](reference.md) for kinds, categories, and isolation, and
+[preview.md](preview.md) when building or optimizing record listing / preview
+modules (card grids, sidebar filters, search, pagination, or card images).
