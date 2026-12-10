@@ -190,13 +190,17 @@ def build_package_json(
 def _copy_allowed_files(source_dir: Path, dest_dir: Path, *, skip_generated: bool = False) -> None:
     dest_dir.mkdir(parents=True, exist_ok=True)
     for source in source_dir.rglob("*"):
+        relative = source.relative_to(source_dir)
+        if any(part.startswith(".") or part == "node_modules" for part in relative.parts):
+            continue
+        if source.is_symlink():
+            raise ValueError(f"Modules must contain regular source files: {relative}")
         if source.is_dir():
             continue
         if source.suffix.lower() not in _ALLOWED_SUFFIXES:
             continue
         if skip_generated and source.name in {GENERATED_TYPES_FILE, "fields.d.ts"}:
             continue
-        relative = source.relative_to(source_dir)
         copy_to = dest_dir / relative
         copy_to.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, copy_to)
@@ -205,10 +209,33 @@ def _copy_allowed_files(source_dir: Path, dest_dir: Path, *, skip_generated: boo
 def _copy_shared_module_files(modules_src: Path, modules_root: Path) -> None:
     """Copy settings files and `_`-prefixed folders that modules import."""
     for child in modules_src.iterdir():
+        if child.name.startswith("."):
+            continue
+        if child.is_symlink():
+            raise ValueError(f"Modules must contain regular source files: {child.name}")
         if child.is_file() and child.suffix.lower() in _ALLOWED_SUFFIXES:
             shutil.copy2(child, modules_root / child.name)
         elif child.is_dir() and child.name.startswith("_"):
             _copy_allowed_files(child, modules_root / child.name)
+
+
+def _stage_dependency_lock(root: Path, modules_root: Path) -> None:
+    lockfile = root / "pnpm-lock.yaml"
+    if not lockfile.is_file():
+        return
+    build_root = modules_root / "_build"
+    try:
+        build_root.mkdir()
+    except FileExistsError as exc:
+        raise ValueError("modules/_build is reserved for the release dependency lock.") from exc
+
+    manifest = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    sections = ("dependencies", "devDependencies", "optionalDependencies")
+    (build_root / "package.json").write_text(
+        json.dumps({key: manifest[key] for key in sections if key in manifest}),
+        encoding="utf-8",
+    )
+    shutil.copyfile(lockfile, build_root / "pnpm-lock.yaml")
 
 
 def stage_package(
@@ -240,6 +267,10 @@ def stage_package(
 
     _copy_shared_module_files(modules[0].directory.parent, modules_root)
 
+    dependencies = read_app_dependencies(root)
+    if dependencies:
+        _stage_dependency_lock(root, modules_root)
+
     payload = build_package_json(
         app_name,
         version,
@@ -247,7 +278,7 @@ def stage_package(
         description=description,
         private=private,
         company=company,
-        dependencies=read_app_dependencies(root),
+        dependencies=dependencies,
     )
     (destination / "package.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
@@ -302,7 +333,7 @@ def publish_package(
 def pack_tarball(staging: Path) -> Path:
     """Create the npm tarball developers would have published themselves."""
     result = subprocess.run(
-        ["npm", "pack", "--silent"],
+        ["npm", "pack", "--silent", "--ignore-scripts"],
         cwd=staging,
         capture_output=True,
         text=True,
