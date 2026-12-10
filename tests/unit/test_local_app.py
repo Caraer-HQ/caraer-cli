@@ -101,7 +101,7 @@ def test_scaffold_app_project_layout(tmp_path: Path) -> None:
     text = manifest.read_text(encoding="utf-8")
     assert "runtime: python312" in text
     assert "authMethod: OAUTH2" in text
-    assert "hideApiKeyField: true" in text
+    assert "showInstallerCredentials: false" in text
     assert "oauthRedirectUris:" in text
     assert "http://localhost:3000/oauth/callback" in text
     assert "pricingPlans" not in text

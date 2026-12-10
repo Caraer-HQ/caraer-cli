@@ -8,7 +8,7 @@ marketplace modules.
 | `authMethod` | Use when | Notes |
 |--------------|----------|-------|
 | `NONE` | The app's functions and UI are hosted by Caraer | Platform-managed runtime tokens only; no API key, OAuth client, secret, or callback |
-| `API_KEY` | An external integration needs a long-lived installation key | `hideApiKeyField` controls its UI visibility, not whether it exists |
+| `API_KEY` | An external integration needs a long-lived installation key | `showInstallerCredentials` controls UI visibility |
 | `OAUTH2` | An external client connects through Caraer OAuth | Register the client's real callback in `oauthRedirectUris` |
 
 For hosted apps, scaffold with `caraer apps init --auth-method NONE` and keep:
@@ -21,8 +21,11 @@ All modes use the same scoped, company-isolated runtime authentication and
 installation permission grants. An existing app's authentication mode is
 immutable; select it when creating the app.
 
-Set `hideApiKeyField: true` (CLI scaffold default) to hide the installation API
-key for `API_KEY` apps. `NONE` creates no such key.
+Set `showInstallerCredentials: true` to let installers copy their company's
+API key or OAuth client secret. OAuth installers use the app's client ID and
+their installation secret for the authorization-code exchange. The flag defaults
+to hidden. `hideApiKeyField: false` is a deprecated fallback for API-key apps that
+omit `showInstallerCredentials`.
 
 Public apps require both `brandmark` (square SVG URL, top-level) and
 `details.image` (marketplace logo SVG URL). Private apps may omit them.

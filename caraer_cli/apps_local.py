@@ -29,6 +29,7 @@ LOCAL_APP_KEYS = (
     "name",
     "runtime",
     "authMethod",
+    "showInstallerCredentials",
     "hideApiKeyField",
     "oauthRedirectUris",
     "brandmark",
@@ -60,6 +61,8 @@ def sanitize_remote_app_payload(data: dict[str, Any]) -> dict[str, Any]:
     for key in LOCAL_APP_KEYS:
         if key in data and data[key] is not None:
             payload[key] = data[key]
+    if "showInstallerCredentials" in payload:
+        payload.pop("hideApiKeyField", None)
     # Marketplace publish state and privateApp are server-managed; omit from local files.
     return payload
 
