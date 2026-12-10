@@ -90,6 +90,7 @@ def test_published_package_includes_app_dependencies(tmp_path: Path) -> None:
         json.dumps(
             {
                 "name": "demo",
+                "scripts": {"prepare": "echo skip"},
                 "dependencies": {
                     "three": "^0.185.1",
                     "astro": "^7.0.0",
@@ -99,6 +100,8 @@ def test_published_package_includes_app_dependencies(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
+    lockfile = b"lockfileVersion: '9.0'\n"
+    (root / "pnpm-lock.yaml").write_bytes(lockfile)
     (modules / "index.astro").write_text(
         "---\nexport const manifest = { name: 'aurora', kind: 'section', "
         "label: 'Aurora', category: 'hero' };\n---\n<div></div>\n",
@@ -118,6 +121,17 @@ def test_published_package_includes_app_dependencies(tmp_path: Path) -> None:
     assert payload["dependencies"] == {"three": "^0.185.1"}
     assert "astro" not in payload["dependencies"]
     assert payload["peerDependencies"]["astro"] == "^7.0.0"
+
+    frozen = staging / "modules" / "_build"
+    assert (frozen / "pnpm-lock.yaml").read_bytes() == lockfile
+    assert json.loads((frozen / "package.json").read_text(encoding="utf-8")) == {
+        "dependencies": {
+            "three": "^0.185.1",
+            "astro": "^7.0.0",
+            "@caraer/client": "^2.0.0",
+        }
+    }
+
 
 
 def test_published_package_includes_shared_settings(tmp_path: Path) -> None:
