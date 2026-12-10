@@ -3,7 +3,7 @@ label: Example
 name: example
 runtime: nodejs22
 authMethod: NONE
-hideApiKeyField: true
+showInstallerCredentials: false
 oauthRedirectUris: []
 requiredScopes:
   - records.<setting:target_object>.all

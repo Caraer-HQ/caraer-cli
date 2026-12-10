@@ -83,7 +83,7 @@ def build_public_app_placeholder(
 ) -> dict[str, Any]:
     """Build a placeholder app payload for local editing.
 
-    Always includes runtime, authMethod, hideApiKeyField, and oauthRedirectUris.
+    Always includes runtime, authMethod, showInstallerCredentials, and oauthRedirectUris.
     Public apps also get marketplace listing placeholders.
     """
     resolved_label = label.strip() or "My App"
@@ -105,7 +105,7 @@ def build_public_app_placeholder(
         "name": resolved_name,
         "runtime": runtime,
         "authMethod": method,
-        "hideApiKeyField": True,
+        "showInstallerCredentials": False,
         "oauthRedirectUris": redirects,
         "requiredScopes": [],
         "settingsSchema": [],

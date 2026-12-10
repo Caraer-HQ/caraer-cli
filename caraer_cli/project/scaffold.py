@@ -816,9 +816,9 @@ def scaffold_app_project(
         manifest_payload.pop("runtime", None)
     if not manifest_payload.get("authMethod"):
         manifest_payload["authMethod"] = "OAUTH2"
-    if "hideApiKeyField" not in manifest_payload:
-        # Hide installation API key in the Caraer UI by default.
-        manifest_payload["hideApiKeyField"] = True
+    if "showInstallerCredentials" not in manifest_payload and "hideApiKeyField" not in manifest_payload:
+        # Hide installer credentials by default.
+        manifest_payload["showInstallerCredentials"] = False
     if not manifest_payload.get("oauthRedirectUris"):
         manifest_payload["oauthRedirectUris"] = (
             ["http://localhost:3000/oauth/callback"]

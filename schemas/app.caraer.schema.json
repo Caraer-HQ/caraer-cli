@@ -12,7 +12,7 @@
       "name": "google_calendar_sync",
       "runtime": "nodejs22",
       "authMethod": "NONE",
-      "hideApiKeyField": true,
+      "showInstallerCredentials": false,
       "oauthRedirectUris": [],
       "details": {
         "title": "Google Calendar Sync",
@@ -104,10 +104,14 @@
       "enum": ["NONE", "OAUTH2", "API_KEY"],
       "description": "App credentials: NONE for Caraer-hosted apps using only platform-managed installation tokens (no API key, OAuth client, or callback); OAUTH2 for external clients using Caraer OAuth; API_KEY for integrations needing a long-lived key. All methods inject body.installationToken into installation-scoped function requests; normal scopes and tenant isolation apply."
     },
+    "showInstallerCredentials": {
+      "type": "boolean",
+      "description": "Show credentials for installed public apps. API_KEY shows the company's installation key. OAUTH2 shows the client ID, endpoints and a company-specific client secret. Defaults to hidden, with legacy API-key visibility as a fallback."
+    },
     "hideApiKeyField": {
       "type": "boolean",
-      "default": true,
-      "description": "For API_KEY apps, hide the long-lived installation API key in the Caraer UI. This does not revoke the key. Runtime installationToken injection is independent of this field."
+      "deprecated": true,
+      "description": "Legacy API-key visibility. Use showInstallerCredentials instead. This field is used only for API_KEY apps that omit showInstallerCredentials."
     },
     "oauthRedirectUris": {
       "type": "array",

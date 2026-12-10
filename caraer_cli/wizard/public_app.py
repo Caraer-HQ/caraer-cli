@@ -414,7 +414,7 @@ def build_public_app_payload_from_answers(
         "name": name,
         "runtime": runtime,
         "authMethod": method,
-        "hideApiKeyField": True,
+        "showInstallerCredentials": False,
         "oauthRedirectUris": redirects,
         "requiredScopes": required_scopes,
         "settingsSchema": settings_schema,

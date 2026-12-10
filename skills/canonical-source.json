@@ -1,9 +1,9 @@
 {
   "repository": "Caraer-HQ/caraer-developer",
-  "commit": "b9d43d43c18b5f7dc15dc710f3823a23d6b92459",
-  "bundleVersion": "318354fb69ce9ca6f670f0541dd06dea5a99e2a02ed688cab80e7a816fb7d94c",
+  "commit": "aa3ddc3e315355f38c536822e0963dfa370fc2e8",
+  "bundleVersion": "89ae7d3a982a80ad16d240e5c7625b6f33d7b0005ee90bd783453370e46c0079",
   "skills": {
-    "caraer-apps": "d404a525c5b63e678a17a806eb04e6b9a3c02aeacde0e180999835e94546dd95",
+    "caraer-apps": "18182d7624b1f718861854c98b70aad0a0c04dac1d99a0e5b4b8e3ef877c3ca7",
     "caraer-cms": "b997795e7d11903d84eee5844cf53356439812327c2b9996000aaae0eec8d021"
   }
 }

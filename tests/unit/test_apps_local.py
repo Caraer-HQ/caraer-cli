@@ -6,6 +6,15 @@ from caraer_cli.apps_local import resolve_pull_target_file, sanitize_remote_app_
 from caraer_cli.project.scaffold import scaffold_app_project
 
 
+def test_sanitize_remote_app_payload_prefers_explicit_credential_visibility() -> None:
+    assert sanitize_remote_app_payload({"hideApiKeyField": False}) == {
+        "hideApiKeyField": False,
+    }
+    assert sanitize_remote_app_payload(
+        {"hideApiKeyField": False, "showInstallerCredentials": False}
+    ) == {"showInstallerCredentials": False}
+
+
 def test_sanitize_remote_app_payload_strips_reviewer_notes() -> None:
     payload = sanitize_remote_app_payload(
         {

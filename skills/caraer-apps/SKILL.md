@@ -162,8 +162,8 @@ invocation with `Authorization: Bearer <installationToken>` and the supplied
 Read [Runtime token locations](reference.md#runtime-token-locations) for each
 request kind, including jobs, inbound handlers, setting functions, and iframe
 sessions. `externalOAuthProviders` works with all three modes and connects
-third-party accounts independently. `hideApiKeyField` only hides an API key
-for `API_KEY` apps; `NONE` prevents creating that key.
+third-party accounts independently. `showInstallerCredentials: true` shows the
+company’s API key or OAuth client credentials for supported apps.
 
 ### Settings UX rules
 
