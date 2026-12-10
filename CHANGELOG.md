@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.21
+
+- Add `showInstallerCredentials` for public API-key and OAuth app manifests.
+  Existing `hideApiKeyField` manifests retain API-key visibility.
+
 ## 0.1.19
 
 - Support `FORM_SINGLE_SELECT` and `FORM_MULTI_SELECT` in app settings and CMS
