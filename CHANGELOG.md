@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.22
+
+- Scaffold one folder per module kind. Flat and grouped app projects continue to work.
+- Build and validate dashboard and preview modules with the bundled SDK.
+- Support record content, scoped record actions and the module development guide.
+
 ## 0.1.21
 
 - Add `showInstallerCredentials` for public API-key and OAuth app manifests.

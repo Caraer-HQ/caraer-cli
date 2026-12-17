@@ -399,10 +399,11 @@ def add_module(
     ctx: typer.Context,
     name: str | None = typer.Argument(None, help="Module name in snake_case (e.g. hero)."),
     label: str | None = typer.Option(None, "--label", help="Name shown in the builder library."),
-    kind: str = typer.Option(
-        "section",
-        "--kind",
-        help="section (composes into a page), page (a whole page), header, footer, or cookie_banner.",
+    target: str | None = typer.Option(
+        None, "--target", help="cms for an Astro website module, app for a React preview or dashboard."
+    ),
+    kind: str | None = typer.Option(
+        None, "--kind", help="CMS defaults to section. App modules support preview and dashboard."
     ),
     framework: str | None = typer.Option(
         None,
@@ -411,12 +412,7 @@ def add_module(
     ),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing module."),
 ) -> None:
-    """Scaffold a CMS module under src/app/modules/.
-
-    A module is an Astro component the website builder can place on a page. The
-    fields declared in the module's manifest become the inputs a content editor
-    sees, and arrive in the component as Astro.props.fields.
-    """
+    """Add a CMS module or an in-app preview or dashboard. Both can import #shared/ components."""
     import re
 
     from caraer_cli.app_sync import resolve_app_root
@@ -440,12 +436,22 @@ def add_module(
     from caraer_cli.project.naming import require_module_name
 
     raw_name = require_text(name, "Module name", flag="name")
+    kind_value = (kind or "").strip().lower()
+    selected = (target or ("app" if kind_value in ("preview","dashboard") and not framework else "cms")).strip().lower()
+    if selected not in {"cms", "app"}:
+        raise typer.BadParameter("--target must be cms or app.")
+    kind_value = kind_value or ("preview" if selected == "app" else "section")
+    if selected == "app":
+        if kind_value not in ("preview","dashboard") or framework not in (None, "react"):
+            raise typer.BadParameter("--target app supports React previews and dashboards. Use --target cms for Astro modules.")
+        raw_name = raw_name.replace("-", "_")
     try:
         module_name = require_module_name(raw_name)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
-    kind_value = kind.strip().lower()
+    if kind_value == "dashboard" and selected != "app":
+        raise typer.BadParameter("Dashboard modules require --target app.")
     if kind_value not in MODULE_KINDS:
         raise ValueError(f"kind must be one of {sorted(MODULE_KINDS)}, got '{kind}'.")
 
@@ -458,6 +464,24 @@ def add_module(
     root = resolve_app_root(app_file=app_ctx.pinned_app_file)
     config = load_workspace(root)
 
+    from caraer_cli.project.module_layout import ensure_shared_import
+    from caraer_cli.project.paths import modules_dir
+
+    if selected == "app":
+        from caraer_cli.project.sdk import scaffold_sdk
+        directory = scaffold_sdk(root, config, module_name, label, force, kind=kind_value)
+        ensure_shared_import(root, modules_dir(root, config.srcDir))
+        ensure_tsconfig(root)
+        try:
+            if install_npm_dependencies(root):
+                print_success(CMS_PACKAGES_INSTALLED)
+        except RuntimeError as exc:
+            print_warning(f"Could not install preview packages: {exc}")
+        for module in discover_local_modules(root,config):
+            if module.name==module_name:
+                write_module_types(module)
+        print_success(f"Created SDK module at {directory}")
+        return
     directory = scaffold_module(
         root,
         config,
@@ -469,6 +493,8 @@ def add_module(
     )
     ensure_tsconfig(root)
     wrote_package = ensure_package_json(root, config.name or root.name)
+    if target:
+        ensure_shared_import(root, modules_dir(root, config.srcDir))
     if wrote_package or not (root / "node_modules").is_dir():
         try:
             if install_npm_dependencies(root):
@@ -483,7 +509,7 @@ def add_module(
             write_module_types(module)
             break
 
-    print_success(f"Created module scaffold at {directory}")
+    print_success(f"Created CMS module scaffold at {directory}")
 
 
 @add_app.command("setting")

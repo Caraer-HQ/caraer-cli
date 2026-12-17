@@ -25,6 +25,7 @@ from caraer_cli.project.modules_sync import (
     flatten_module_fields,
 )
 from caraer_cli.project.paths import modules_dir
+from caraer_cli.project.module_layout import source_entry
 from caraer_cli.project.schema import ProjectConfig
 
 log = logging.getLogger(__name__)
@@ -383,13 +384,13 @@ def _astro_config(modules_path: Path, frameworks: set[str], harness: Path) -> st
 
     if "react" in frameworks:
         imports.append("import react from '@astrojs/react';")
-        integrations.append("react({ include: ['**/modules/*/react/**'] })")
+        integrations.append("react({ include: ['**/modules/**/react/**', '**/modules/_shared/**/*.tsx', '**/modules/_shared/**/*.jsx'] })")
     if "preact" in frameworks:
         imports.append("import preact from '@astrojs/preact';")
-        integrations.append("preact({ include: ['**/modules/*/preact/**'] })")
+        integrations.append("preact({ include: ['**/modules/**/preact/**'] })")
     if "solid" in frameworks:
         imports.append("import solid from '@astrojs/solid-js';")
-        integrations.append("solid({ include: ['**/modules/*/solid/**'] })")
+        integrations.append("solid({ include: ['**/modules/**/solid/**'] })")
     if "svelte" in frameworks:
         imports.append("import svelte from '@astrojs/svelte';")
         integrations.append("svelte()")
@@ -421,6 +422,8 @@ export default defineConfig({{
       // most specific pattern has to come first.
       alias: [
         {{ find: '@modules', replacement: '{modules_path.as_posix()}' }},
+        {{ find: '#sections', replacement: '{modules_path.as_posix()}/section' }},
+        {{ find: '#shared', replacement: '{modules_path.as_posix()}/_shared' }},
         {{
           find: /^@caraer\\/cms-runtime\\/((?:Caraer\\w+|FormLayout|FormInput)\\.astro)$/,
           replacement: '{runtime}/src/components/$1',
@@ -1919,7 +1922,7 @@ def _harness_page(modules: list[LocalModule], app_label: str) -> str:
         for m in modules
     ]
     loaders = ",\n".join(
-        f"  {json.dumps(m.name)}: () => import({json.dumps(f'@modules/{m.name}/{m.entry.name}')})"
+        f"  {json.dumps(m.name)}: () => import({json.dumps(f'@modules/{source_entry(m.entry)}')})"
         for m in modules
     )
 

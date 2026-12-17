@@ -134,7 +134,8 @@ def lifecycle_dir(root: Path, src_dir: str = "src") -> Path:
 def modules_dir(root: Path, src_dir: str = "src") -> Path:
     """CMS v2 modules shipped by this app.
 
-    Each subdirectory is one module: ``<name>.astro`` (or legacy ``index.astro``)
+    New projects group sources in cms/ and app/. Flat modules also work.
+    Each module has ``<name>.astro`` (or legacy ``index.astro``)
     plus its ``export const manifest``. Unlike functions, modules are not executed by the
     app runtime; they are published to the Caraer npm registry and compiled
     into each installing company's website build.

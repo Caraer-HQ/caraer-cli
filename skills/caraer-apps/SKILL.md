@@ -74,7 +74,7 @@ src/app/
   inbound/<name>.js
   webhooks/<name>.yaml      # HTTP webhooks (no function)
   shared/                   # import { helper } from "../shared/index.js"
-  modules/<name>/<name>.astro
+  modules/section/<name>/<name>.astro
 ```
 
 `2026.2` apps keep folders and JSON. `caraer apps push` warns and offers to
@@ -83,6 +83,8 @@ same rewrite without deploying. Pass `--no-upgrade` to keep 2026.2.
 
 Payload types: import from `@caraer/client` (Node) or `caraer-client` (Python),
 e.g. `LifecyclePayload`, `WebhookPayload`, `SchedulePayload`.
+
+For V2 tool and trait bars, use an existing `iframeUrl` or bind an app-local dashboard via `module`, `moduleObject` and `moduleProperty`. See the V2 tool and trait bar examples in [reference.md](reference.md) for placement, release and permission requirements.
 
 On `2026.2.1` the filename is the function name. Serverless webhooks, app bars,
 schedules, inbound, and lifecycle are `export const manifest` / `manifest = {...}`
@@ -318,3 +320,23 @@ to leave for the installer when documented in README.
 - CLI docs in the caraer-cli repo: `docs/webhooks.md`, `docs/app_lifecycle.md`, `docs/platform_versioning.md`
 - Reference example: `examples/example`
 - Schemas: `schemas/*.caraer.schema.json`
+
+## App modules and preview delivery
+
+Use `caraer apps init --template app-module` for a new SDK project. For an existing app, add a preview with `caraer apps add module my_preview --target app`. Check the installation scopes, including the selected objects, relation and sort fields. Keep secrets on the server. Use the caraer-previews guidance for rendering and navigation. Validate the full app before publishing a new release.
+
+
+### Shared React sources
+
+New apps use `src/app/modules/<kind>/<name>/`. Every init creates `section/`,
+`page/`, `form/`, `header/`, `footer/`, `cookie_banner/`, `preview/` and `dashboard/`
+directly under `modules/`, alongside `_shared/`. Keep existing flat and `cms/` or
+`app/` layouts in place. The manifest determines the kind. Names stay unique
+across the whole app. Publishing keeps the same flat module paths.
+Use `--target app --kind preview` for record previews or `--target app --kind dashboard`
+for aggregate widgets. A website listing that shows records is a `section`.
+The CMS page picker offers sections and pages only.
+
+Both targets can import `#shared/Label.tsx` from
+`src/app/modules/_shared/Label.tsx`. Accept data via props. A custom React
+import isolates the whole app preview. Verify the website and app separately.

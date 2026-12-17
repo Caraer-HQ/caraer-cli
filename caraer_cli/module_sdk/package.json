@@ -1,0 +1,12 @@
+{
+  "name": "@caraer/module-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {"types":"./index.d.ts","default":"./index.mjs"},
+    "./registry": "./registry.json",
+    "./compiler": "./compiler.mjs"
+  },
+  "peerDependencies": {"react": "^19.0.0"},
+  "dependencies": {"typescript": "5.9.3", "esbuild": "0.28.2"}
+}

@@ -365,7 +365,7 @@ def _prompt_app_bars() -> list[dict[str, Any]]:
         _print_overview(
             "App bars",
             bars,
-            ["#", "label", "location", "iframeUrl", "tooltipLabel"],
+            ["#", "label", "location", "module", "iframeUrl", "tooltipLabel"],
         )
     return bars
 

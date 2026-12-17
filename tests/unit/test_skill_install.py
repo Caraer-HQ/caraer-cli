@@ -38,7 +38,7 @@ def test_install_skill_user(tmp_path: Path) -> None:
 def test_install_all_skills(tmp_path: Path) -> None:
     installed = install_all_skills(target_root=tmp_path / "skills", force=False)
     names = {path.name for path in installed}
-    assert names == {"caraer-apps", "caraer-cms"}
+    assert names == {"caraer-apps", "caraer-cms", "caraer-previews"}
     for dest in installed:
         assert (dest / "SKILL.md").is_file()
 

@@ -31,10 +31,10 @@ def test_full_starter_validates_and_packages_shared_component(tmp_path: Path, pl
     package, _ = stage_package(root, result['config'], app_name='starter', version='1.0.0', destination=tmp_path / 'package')
     assert (package / 'modules' / '_components' / 'FeatureCard.astro').is_file()
     entry = 'index.astro' if platform == '2026.2' else 'home.astro'
-    home = (root / 'src/app/modules/home' / entry).read_text()
+    home = (root / 'src/app/modules/page/home' / entry).read_text()
     for name in ['hero', 'features', 'call_to_action']:
         entry = 'index.astro' if platform == '2026.2' else f'{name}.astro'
-        assert f"../{name}/{entry}" in home
+        assert f"#sections/{name}/{entry}" in home
     assert '<main>' in home
     assert "fieldNames={{ heading: 'features_heading' }}" in home
     assert "button_label: 'contact_label'" in home
@@ -48,7 +48,7 @@ def test_starter_keeps_existing_readme_and_protects_shared_component(tmp_path: P
     readme.write_text('Custom documentation')
     result = scaffold_app_project(root, app_payload=build_public_app_placeholder(label='Starter', name='starter'))
     assert readme.read_text() == 'Custom documentation'
-    component = root / 'src/app/modules/_components/FeatureCard.astro'
+    component = root / 'src/app/modules/section/_components/FeatureCard.astro'
     component.write_text('Custom component')
     with pytest.raises(FileExistsError):
         scaffold_website_modules(root, result['config'], force=False)

@@ -137,7 +137,7 @@ def test_push_public_module_rollout_option(
         sample_function=None,
         force=True,
     )
-    module = root / "src" / "app" / "modules" / "hero" / "hero.astro"
+    module = root / "src" / "app" / "modules" / "section" / "hero" / "hero.astro"
     module.parent.mkdir(parents=True, exist_ok=True)
     module.write_text(
         "---\nexport const manifest = { name: 'hero', kind: 'section', "
@@ -353,7 +353,7 @@ def test_push_website_wait_controls_exit_code(tmp_path, monkeypatch, status, exi
         sample_function=None,
         force=True,
     )
-    module = root / "src/app/modules/hero/hero.astro"
+    module = root / "src/app/modules/section/hero/hero.astro"
     module.parent.mkdir(parents=True, exist_ok=True)
     module.write_text(
         "---\nexport const manifest = { name: 'hero', kind: 'section', "

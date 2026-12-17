@@ -15,6 +15,10 @@ from caraer_cli.api import webhooks as webhook_api
 from caraer_cli.api.client import CaraerApiClient
 from caraer_cli.formatters.output import console, print_success, print_warning
 from caraer_cli.local_app import load_local_app
+from caraer_cli.project import module_checkout
+from caraer_cli.project.marketplace_assemble import assemble_local_manifest
+from caraer_cli.project.modules_sync import discover_local_modules
+from caraer_cli.project.sdk import inspect_sdk
 from caraer_cli.project.inbound_sync import discover_local_inbound
 from caraer_cli.project.oauth_providers_sync import discover_local_providers
 from caraer_cli.project.paths import app_manifest_path
@@ -55,6 +59,27 @@ def build_push_plan(
             client, root, config, delete_missing=delete_missing
         ),
     }
+    modules = [module for module in discover_local_modules(root, config)
+               if module.config and module.entry.is_file()]
+    if modules:
+        layouts = inspect_sdk(root, config)
+        catalog = {"version": "", "modules": []}
+        if config.appUuid:
+            catalog = module_checkout.read_source(client, config.appUuid, download=False)
+        baseline = module_checkout.baseline(root, config.appUuid)
+        existing = set(catalog["modules"])
+        local_names = {module.name for module in modules}
+        plan["cmsCatalog"] = {
+            "version": catalog["version"],
+            "baseline": baseline,
+            "missingLocally": sorted(existing - local_names),
+            "entries": [
+                {"name": module.name, "kind": module.kind,
+                 "membership": "existing" if module.name in existing else "new",
+                 "renderer": layouts.get(module.name, {}).get("mode", "standard")}
+                for module in modules
+            ],
+        }
     plan["counts"] = _count_actions(plan)
     return plan
 
@@ -70,8 +95,20 @@ def print_push_plan(plan: dict[str, Any]) -> None:
     label = manifest.get("label") or ""
     print_success(f"  Manifest: {action}" + (f" ({label})" if label else ""))
     for field, change in (manifest.get("changes") or {}).items():
-        print_warning(f"    {field}: {change.get('remote')!r} → {change.get('local')!r}")
+        if field in {"requiredScopes", "settingNames"}:
+            print_warning(f"    {field}: {len(change['remote'])} → {len(change['local'])}")
+        else:
+            print_warning(f"    {field}: {change.get('remote')!r} → {change.get('local')!r}")
 
+    if catalog := plan.get("cmsCatalog"):
+        print_success(f"  CMS catalog: {catalog['version'] or '(empty)'} (local baseline {catalog['baseline'] or '(empty)'})")
+        if catalog["version"] != catalog["baseline"]:
+            print_warning("    Catalog changed. Reconcile local edits before publishing.")
+        for module in catalog["entries"]:
+            print_success(f"    {module['name']}  {module['membership']}  {module['kind']}  {module['renderer']}")
+        if catalog["missingLocally"]:
+            print_warning("    Missing locally (retirement requires confirmation): " + ", ".join(catalog["missingLocally"]))
+        print_success("  Catalog membership is separate from the resource counts below.")
     for kind, title in (
         ("functions", "Functions"),
         ("webhooks", "Webhooks"),
@@ -148,6 +185,7 @@ def _plan_manifest(
             local = load_local_app(manifest_path)
         except Exception:  # noqa: BLE001
             local = {}
+    local = assemble_local_manifest(root, config, local, resolve_functions=False)
     local_label = str(local.get("label") or "")
     local_desc = _manifest_description(local)
     entry: dict[str, Any] = {
@@ -167,6 +205,19 @@ def _plan_manifest(
         changes["label"] = {"local": local_label, "remote": remote_label}
     if local_desc != remote_desc:
         changes["description"] = {"local": local_desc, "remote": remote_desc}
+    # Compare declarations only. Never echo a setting value, default, or secret.
+    def declarations(payload: dict[str, Any]) -> dict[str, list[str]]:
+        return {
+            "requiredScopes": sorted(str(s) for s in payload.get("requiredScopes") or []),
+            "settingNames": sorted(str(field.get("name")) for field in payload.get("settingsSchema") or []
+                                   if isinstance(field, dict) and field.get("name")),
+        }
+
+    names = declarations(local)
+    remote = declarations(remote_app)
+    for key, value in names.items():
+        if value != remote[key]:
+            changes[key] = {"local": value, "remote": remote[key]}
     entry["changes"] = changes
     entry["action"] = "update" if changes else "unchanged"
     return entry

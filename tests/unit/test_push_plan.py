@@ -96,6 +96,7 @@ def test_build_push_plan_detects_update_and_remote_only(tmp_path: Path) -> None:
     config = load_workspace(root)
 
     client = MagicMock()
+    client.request.return_value = {"data": {"version": "1.0.0", "modules": []}}
     with (
         patch(
             "caraer_cli.project.push_plan.apps_api.fetch_app",
@@ -199,3 +200,25 @@ def test_build_push_plan_detects_update_and_remote_only(tmp_path: Path) -> None:
     fn_by_name = {r["name"]: r["action"] for r in plan_delete["functions"]}
     assert fn_by_name["hello-world"] == "create"
     assert fn_by_name["orphan"] == "delete"
+
+
+def test_preview_plan_shows_scope_delta_without_values(tmp_path):
+    from caraer_cli.project.push_plan import _plan_manifest
+    from caraer_cli.project.paths import app_manifest_path
+    import yaml
+
+    root = tmp_path / "demo"
+    scaffold_app_project(root, app_payload=build_public_app_placeholder(label="Demo", name="demo"),
+                         sample_function=None, sample_module=None, force=True)
+    config = load_workspace(root)
+    config.appUuid = "app-1"
+    manifest = app_manifest_path(root, config.srcDir)
+    payload = yaml.safe_load(manifest.read_text())
+    payload["requiredScopes"] = ["records.company.read"]
+    manifest.write_text(yaml.safe_dump(payload))
+    (manifest.parent / "settings.yaml").write_text("- name: test_property\n  type: SINGLE_LINE\n  defaultValue: never-print\n")
+    preview = _plan_manifest(root, config, {"label":"Demo","requiredScopes":[], "settingsSchema":[]})
+    assert preview["action"] == "update"
+    assert preview["changes"]["requiredScopes"]["local"] == ["records.company.read"]
+    assert preview["changes"]["settingNames"]["local"] == ["test_property"]
+    assert "never-print" not in json.dumps(preview)

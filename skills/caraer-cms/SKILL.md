@@ -3,7 +3,7 @@ name: caraer-cms
 description: >-
   Builds and edits Caraer CMS v2 modules and page field values. Use when the
   company is on cmsVersion 2, or when creating Astro modules
-  (src/app/modules/<name>/<name>.astro), local CMS preview, or caraer-core
+  (src/app/modules/section/<name>/<name>.astro), local CMS preview, or caraer-core
   page modules. Do not use for CMS v1 PageContent trees.
 ---
 
@@ -37,8 +37,8 @@ v1 companies stay on WerkenBij. Never point a v2 preview at a live
 ## Module path (new or existing app)
 
 ```bash
-caraer apps add module hero
-# edit src/app/modules/<name>/<name>.astro (2026.2.1) or index.astro (2026.2)
+caraer apps add module hero --target cms
+# edit src/app/modules/section/<name>/<name>.astro (2026.2.1) or index.astro (2026.2)
 caraer apps validate
 caraer apps local          # sidebar + iframe preview
 caraer apps push --deploy  # only when the user asks
@@ -111,3 +111,23 @@ Use `--caraer-*` tokens, not hard-coded brand colours. Local preview:
 See [reference.md](reference.md) for kinds, categories, and isolation, and
 [preview.md](preview.md) when building or optimizing record listing / preview
 modules (card grids, sidebar filters, search, pagination, or card images).
+
+## App modules and preview delivery
+
+Keep website entries in Astro. Import `@caraer/module-sdk` in the preview entry. Publishing picks the renderer from its imports and code. Both modes use the same entry and optional `module.json` settings. The Astro entry supplies catalog fields and fallback text. Preserve all existing entries. Run `caraer modules validate` to see the predicted render mode. For dependencies verify the locked browser build inputs. Check the new receipt and verify existing previews after publishing.
+
+
+### Shared React sources
+
+New apps use `src/app/modules/<kind>/<name>/`. Every init creates `section/`,
+`page/`, `form/`, `header/`, `footer/`, `cookie_banner/`, `preview/` and `dashboard/`
+directly under `modules/`, alongside `_shared/`. Keep existing flat and `cms/` or
+`app/` layouts in place. The manifest determines the kind. Names stay unique
+across the whole app. Publishing keeps the same flat module paths.
+Use `--target app --kind preview` for record previews or `--target app --kind dashboard`
+for aggregate widgets. A website listing that shows records is a `section`.
+The CMS page picker offers sections and pages only.
+
+Both targets can import `#shared/Label.tsx` from
+`src/app/modules/_shared/Label.tsx`. Accept data via props. A custom React
+import isolates the whole app preview. Verify the website and app separately.

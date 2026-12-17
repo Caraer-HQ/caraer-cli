@@ -781,7 +781,9 @@ def scaffold_app_project(
             settings.yaml
             lifecycle/{install,uninstall,rotate,update}.js
             functions/<sample>.js   (optional)
-            modules/<sample>/<sample>.astro
+            modules/section/<sample>/<sample>.astro
+            modules/preview/<sample>/module.tsx
+            modules/_shared/
             inbound/
             schedules/
 
@@ -870,7 +872,16 @@ def scaffold_app_project(
                 force=force,
             )
 
-    if template == "website":
+    from caraer_cli.project.module_layout import MODULE_GUIDE, ensure_shared_import, init_groups
+    module_base = modules_dir(project_root, src_dir)
+    if not module_base.exists() or not any(module_base.iterdir()):
+        init_groups(module_base)
+
+    if template == "app-module":
+        from caraer_cli.project.sdk import scaffold_sdk
+        module_folder = scaffold_sdk(project_root,config,"record_insights",force=force)
+        module_folders = [module_folder]
+    elif template == "website":
         module_folders = _scaffold_website_modules(project_root, config, force=force)
         module_folder = module_folders[0] if module_folders else None
     else:
@@ -879,6 +890,10 @@ def scaffold_app_project(
         )
         module_folders = [module_folder] if module_folder else []
 
+    ensure_shared_import(project_root, module_base)
+    readme = project_root / "README.md"
+    if template == "default" and not readme.exists():
+        readme.write_text("# Your Caraer app\n" + MODULE_GUIDE, encoding="utf-8")
     return {
         "root": project_root,
         "project_file": config_path,

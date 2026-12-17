@@ -69,7 +69,7 @@ def test_scaffold_app_project_layout(tmp_path: Path) -> None:
     assert result["schedules_dir"].is_dir()
     assert (root / "src" / "app" / "inbound" / ".gitkeep").is_file()
     assert (root / "src" / "app" / "schedules" / ".gitkeep").is_file()
-    hello_module = root / "src" / "app" / "modules" / "hello_world"
+    hello_module = root / "src" / "app" / "modules" / "section" / "hello_world"
     assert (hello_module / "hello_world.astro").is_file()
     assert (hello_module / "types.d.ts").is_file()
     assert result["sample_module"].resolve() == hello_module.resolve()
@@ -149,8 +149,8 @@ def test_node_init_writes_tsconfig_and_module_package_json(tmp_path: Path) -> No
     assert package["scripts"]["push"] == "caraer apps push"
     assert package["dependencies"]["@caraer/cms-runtime"] == PUBLISHED_RUNTIME_SPEC
     assert package["dependencies"]["@caraer/cms-tokens"] == PUBLISHED_TOKENS_SPEC
-    assert (root / "src" / "app" / "modules" / "hello_world" / "hello_world.astro").is_file()
-    assert (root / "src" / "app" / "modules" / "hello_world" / "types.d.ts").is_file()
+    assert (root / "src" / "app" / "modules" / "section" / "hello_world" / "hello_world.astro").is_file()
+    assert (root / "src" / "app" / "modules" / "section" / "hello_world" / "types.d.ts").is_file()
     assert ensure_tsconfig(root) is None
 
 
@@ -249,9 +249,9 @@ def test_website_template_scaffolds_header_hero_and_page(tmp_path: Path) -> None
 
     modules = root / "src" / "app" / "modules"
     assert not (modules / "hello_world").exists()
-    header = (modules / "site_header" / "site_header.astro").read_text(encoding="utf-8")
-    hero = (modules / "hero" / "hero.astro").read_text(encoding="utf-8")
-    home = (modules / "home" / "home.astro").read_text(encoding="utf-8")
+    header = (modules / "header" / "site_header" / "site_header.astro").read_text(encoding="utf-8")
+    hero = (modules / "section" / "hero" / "hero.astro").read_text(encoding="utf-8")
+    home = (modules / "page" / "home" / "home.astro").read_text(encoding="utf-8")
     assert '"kind": "header"' in header
     assert '"kind": "section"' in hero
     assert '"kind": "page"' in home

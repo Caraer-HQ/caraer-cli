@@ -145,11 +145,11 @@ MAIN_CATEGORIES: tuple[MainCategory, ...] = (
 )
 
 APP_BAR_LOCATIONS: tuple[tuple[str, str], ...] = (
-    ("RECORD_PREVIEW", "Record preview (action)"),
+    ("RECORD_PREVIEW", "Record detail actions (V1 preview)"),
     ("RECORD_OVERVIEW", "Record overview (action)"),
-    ("RECORD_DETAIL", "Record detail (iframe)"),
-    ("TOOL_BAR", "Tool bar (iframe)"),
-    ("TRAIT_BAR", "Trait bar (iframe)"),
+    ("RECORD_DETAIL", "Record detail panel (iframe or module)"),
+    ("TOOL_BAR", "Tool bar (module or iframe)"),
+    ("TRAIT_BAR", "Trait bar (module or iframe)"),
     ("RECORD_TRAIT", "Record trait (action)"),
 )
 
