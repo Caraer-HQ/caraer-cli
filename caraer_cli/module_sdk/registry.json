@@ -1,0 +1,9 @@
+{
+  "runtime": 2,
+  "version": 1,
+  "platforms": ["web", "tauri"],
+  "packages": {
+    "@caraer/module-sdk": {"version":"0.1.0","status":"approved","minRuntime":2,"components":["Card","Row","Text","Metric","RecordLink","RelatedRecords","RevenueChart3D","Badge","Field","ViewSummary","RecordSummary"]},
+    "three": {"version":"0.180.0","status":"approved","minRuntime":2,"components":["RevenueChart3D"],"hostOnly":true}
+  }
+}

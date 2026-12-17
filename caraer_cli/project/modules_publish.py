@@ -43,6 +43,7 @@ _PEER_ONLY = frozenset(
         "@astrojs/vue",
         "@caraer/cms-runtime",
         "@caraer/cms-tokens",
+        "@caraer/module-sdk",
         "@caraer/client",
         "react",
         "react-dom",
@@ -265,11 +266,33 @@ def stage_package(
             skip_generated=True,
         )
 
-    _copy_shared_module_files(modules[0].directory.parent, modules_root)
+    from caraer_cli.project.module_layout import source_roots
+    from caraer_cli.project.paths import modules_dir
+
+    roots = source_roots(modules_dir(root, config.srcDir))
+    source_groups = {m.name: m.directory.parent.name for m in modules if m.directory.parent != roots[0]}
+    shared_names = set()
+    for folder in roots:
+        shared = {p.name for p in folder.iterdir() if not p.name.startswith(".") and
+                  ((p.is_dir() and p.name.startswith("_")) or (p.is_file() and p.suffix.lower() in _ALLOWED_SUFFIXES))}
+        overlap = shared_names & shared
+        if overlap:
+            raise ValueError(f"Shared module paths must be unique across groups: {sorted(overlap)}")
+        shared_names.update(shared)
+        if folder != roots[0]:
+            source_groups.update({name: folder.name for name in shared})
+        _copy_shared_module_files(folder, modules_root)
 
     dependencies = read_app_dependencies(root)
     if dependencies:
-        _stage_dependency_lock(root, modules_root)
+        from caraer_cli.project.sdk import has_sdk_source
+        browser = root / "modules-build"
+        if browser.is_dir() and any(m.kind in ("preview","dashboard") and has_sdk_source(m.directory) for m in modules):
+            if not (browser/"package.json").is_file() or not (browser/"pnpm-lock.yaml").is_file():
+                raise ValueError("Commit modules-build/package.json and pnpm-lock.yaml together.")
+            _stage_dependency_lock(browser, modules_root)
+        else:
+            _stage_dependency_lock(root, modules_root)
 
     payload = build_package_json(
         app_name,
@@ -280,6 +303,12 @@ def stage_package(
         company=company,
         dependencies=dependencies,
     )
+    if (modules_root / "_shared").is_dir() and (len(roots) > 1 or (root / "package.json").is_file() and "#shared/*" in json.loads((root / "package.json").read_text()).get("imports", {})):
+        payload["imports"] = {"#shared/*": "./modules/_shared/*"}
+    if any(folder.name == "section" for folder in roots[1:]):
+        payload.setdefault("imports", {})["#sections/*"] = "./modules/*"
+    if len(roots) > 1:
+        payload["caraer"]["sourceGroups"] = source_groups
     (destination / "package.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
     readme = [

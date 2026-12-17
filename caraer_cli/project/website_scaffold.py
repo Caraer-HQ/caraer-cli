@@ -156,11 +156,11 @@ Run `npm run validate` before pushing. Nothing is published by the preview.
 
 ## Files to explore
 
-- `src/app/modules/home/`: a page composed from Hero, Features, and CallToAction.
-- `src/app/modules/site_header/` and `site_footer/`: standalone site chrome.
-- `src/app/modules/hero/`, `features/`, `call_to_action/`: editable sections that
+- `src/app/modules/page/home/`: a page composed from Hero, Features, and CallToAction.
+- `src/app/modules/header/site_header/` and `src/app/modules/footer/site_footer/`: standalone site chrome.
+- `src/app/modules/section/hero/`, `features/`, `call_to_action/`: editable sections that
   also work individually in the CMS builder.
-- `src/app/modules/_components/FeatureCard.astro`: a typed reusable component,
+- `src/app/modules/section/_components/FeatureCard.astro`: a typed reusable component,
   used by both Features and CallToAction. It has slots, but no module manifest.
   Folders starting with `_` are shared source, excluded from the library picker.
 - `src/app/functions/` and `lifecycle/`: serverless and lifecycle examples.
@@ -184,15 +184,16 @@ Use `--caraer-*` tokens so modules follow each company's branding. Use the
 runtime link and rich-text components for locale-aware links and formatted text.
 Replace the example email address before publishing your site.
 
-`caraer apps add module <name> --kind section` adds another builder block.
 `caraer apps init --template default` keeps the small hello-world starter.
 """
 
 
 def scaffold_website_modules(root: Path, config: ProjectConfig, *, force: bool) -> list[Path]:
-    base = modules_dir(root, config.srcDir)
+    from caraer_cli.project.module_layout import destination
+    source = modules_dir(root, config.srcDir)
+    base = destination(source, "cms", "hero", "section").parent
     component = base / "_components" / "FeatureCard.astro"
-    entries = [(base / name / (f"{name}.astro" if config.is_layout_v21() else "index.astro"), name, label, kind) for name, label, kind in WEBSITE_TEMPLATE_MODULES]
+    entries = [(destination(source, "cms", name, kind) / (f"{name}.astro" if config.is_layout_v21() else "index.astro"), name, label, kind) for name, label, kind in WEBSITE_TEMPLATE_MODULES]
     for path in [component, *(item[0] for item in entries)]:
         if path.exists() and not force:
             raise FileExistsError(f"Starter file already exists: {path}. Use --force to overwrite.")
@@ -200,12 +201,16 @@ def scaffold_website_modules(root: Path, config: ProjectConfig, *, force: bool) 
     component.write_text(CARD_SOURCE, encoding="utf-8")
     for path, name, label, kind in entries:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(_module_source(name, label, kind, legacy=not config.is_layout_v21()), encoding="utf-8")
+        content = _module_source(name, label, kind, legacy=not config.is_layout_v21())
+        if kind == "page" and path.parent.parent != base:
+            content = content.replace("from '../", "from '#sections/")
+        path.write_text(content, encoding="utf-8")
     names = {item[1] for item in entries}
     for module in discover_local_modules(root, config):
         if module.name in names:
             write_module_types(module)
+    from caraer_cli.project.module_layout import MODULE_GUIDE
     readme = root / "README.md"
     if not readme.exists():
-        readme.write_text(STARTER_README, encoding="utf-8")
+        readme.write_text(STARTER_README + MODULE_GUIDE, encoding="utf-8")
     return [item[0].parent for item in entries]

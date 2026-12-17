@@ -320,15 +320,14 @@ def _upgrade_modules(root: Path, config: ProjectConfig, moved: list[str]) -> Non
     base = modules_dir(root, config.srcDir)
     if not base.is_dir():
         return
-    for child in sorted(base.iterdir()):
-        if not child.is_dir():
-            continue
+    from caraer_cli.project.module_layout import module_directories
+    for child in module_directories(base):
         named = child / f"{child.name}.astro"
         index = child / "index.astro"
         if named.is_file() or not index.is_file():
             continue
         index.rename(named)
-        moved.append(f"modules/{child.name}/{child.name}.astro")
+        moved.append(f"modules/{named.relative_to(base).as_posix()}")
 
 
 def _strip_yaml_collections(root: Path, config: ProjectConfig) -> None:

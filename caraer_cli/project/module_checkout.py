@@ -86,8 +86,11 @@ def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, An
             }
             if names != set(data["modules"]):
                 raise ValueError("CMS package module entries differ from the registered catalog.")
+            from caraer_cli.project.module_layout import restore_groups
+            restore_groups(staged, directory, package.get("caraer", {}))
             package_path = root / "package.json"
-            update_package = bool(dependencies) or (replace_package_dependencies and package_path.exists())
+            shared = (staged / "_shared").is_dir()
+            update_package = bool(dependencies) or shared or (replace_package_dependencies and package_path.exists())
             if update_package:
                 if package_path.is_symlink():
                     raise ValueError("Invalid project package.json path.")
@@ -97,6 +100,10 @@ def restore(root: Path, config: ProjectConfig, app_uuid: str, data: dict[str, An
                     for name in read_app_dependencies(root):
                         project["dependencies"].pop(name)
                 project.setdefault("dependencies", {}).update(dependencies)
+                if shared:
+                    project.setdefault("imports", {}).setdefault("#shared/*", f"./{config.srcDir}/app/modules/_shared/*")
+                if package.get("imports", {}).get("#sections/*") == "./modules/*":
+                    project.setdefault("imports", {}).setdefault("#sections/*", f"./{config.srcDir}/app/modules/section/*")
                 merged = Path(temp) / "package.json"
                 merged.write_text(json.dumps(project, indent=2) + "\n")
             old = Path(temp) / "previous"

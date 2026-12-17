@@ -151,8 +151,9 @@ def prepare_review(client, app_uuid: str, root: Path, destination: Path, info: d
             stage, _ = stage_package(review, config, app_name=config.name, version=data["version"],
                                      destination=Path(temp) / "old")
             published = {p.relative_to(stage / "modules") for p in (stage / "modules").rglob("*") if p.is_file()}
+        from caraer_cli.project.module_layout import published_path
         extra = {p.relative_to(directory): p.read_bytes() for p in directory.rglob("*")
-                 if p.is_file() and not p.is_symlink() and p.relative_to(directory) not in published}
+                 if p.is_file() and not p.is_symlink() and published_path(directory, p) not in published}
         module_checkout.restore(review, config, app_uuid, data, replace_package_dependencies=True)
         for relative, content in extra.items():
             dest = directory / relative

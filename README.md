@@ -198,7 +198,7 @@ On `2026.2` `add webhook|schedule|inbound` still write JSON under
 (`src/app/lifecycle/{install,uninstall,rotate,update}.js`) and a complete CMS
 website starter: `site_header`, `hero`, `features`, `call_to_action`,
 `site_footer`, and a `home` page that composes the content sections. Features
-and Call to action reuse `modules/_components/FeatureCard.astro`. The generated
+and Call to action reuse `modules/section/_components/FeatureCard.astro`. The generated
 README explains how to preview Home with `npm run dev`, customize editable
 fields, and configure site chrome. Use `--template default` for the minimal
 `hello_world` section, or `--template website` to select the full starter explicitly.
@@ -227,7 +227,9 @@ my_app/
     inbound/<name>.js
     webhooks/<name>.yaml      # HTTP webhooks (POST to a URL, no function)
     shared/                   # import { helper } from "../shared/index.js" from each of the above
-    modules/<name>/<name>.astro
+    modules/section/<name>/<name>.astro
+    modules/preview/<name>/module.tsx
+    modules/_shared/
 ```
 
 A function is a file named after the function, with `export const handler` (Node) or
@@ -417,3 +419,239 @@ preserve automatic deactivation; old queued events are not replayed. The caller 
 the same permissions as webhook editing. Three combined 400/404 delivery failures
 (including retries) deactivate the subscription; 410 deactivates it immediately.
 Successful deliveries reset the counter. Lifecycle and app-bar hooks are excluded.
+
+## App modules and preview delivery
+
+### Start a project or extend an app
+
+Run `caraer apps init --label "Hiring Tools" --template app-module` in the
+parent directory for a new app. Enter the directory the CLI reports. For an
+existing app, start in its directory containing `caraer.json` and skip init.
+
+| Template | Starting point |
+| --- | --- |
+| `website` (the default when omitted) | A Home page composed of sections, plus site header and footer |
+| `default` | One minimal `hello_world` website section |
+| `app-module` | A React `record_insights` preview, local SDK and Astro catalog entry |
+
+Every new project creates all eight folders under `src/app/modules/` plus
+`_shared/`. Choose the kind by where people will use the module.
+
+| Kind and folder | Where it appears | Target |
+| --- | --- | --- |
+| `section/` | Reusable content in the CMS page editor, including listings | `cms` |
+| `page/` | A whole page that can compose sections | `cms` |
+| `header/` | Website header | `cms` |
+| `footer/` | Website footer | `cms` |
+| `form/` | CMS form rendering | `cms` |
+| `cookie_banner/` | Site consent banner | `cms` |
+| `preview/` | One record and its related data in V2 | `app` or `cms` for an Astro preview |
+| `dashboard/` | Aggregate widgets for V2 dashboards and record layouts, plus record-specific widgets for record layouts | `app` |
+
+The CMS page picker lists sections and pages. Configure site chrome separately.
+Run these commands from the project root to create three different modules.
+
+```sh
+caraer apps add module job_list --target cms --kind section --framework react
+caraer apps add module candidate_card --target app --kind preview
+caraer apps add module hiring_pipeline --target app --kind dashboard
+```
+
+With no flags, `add module` creates a CMS section. With just `--target app` it
+creates a preview. With just `--kind preview` or `--kind dashboard` it selects the
+app target. Use `--target cms --kind preview` explicitly for an Astro preview.
+
+### Source layout and existing apps
+
+Edit the literal `export const manifest` in `<name>.astro` for the kind, label,
+fields and defaults. For an app module, keep that catalog adapter and edit
+`module.tsx` beside it. The CLI inspects the source to select a renderer.
+Changing renderer does not require renaming the file.
+
+Existing `modules/<name>/`, `modules/cms/<name>/` and `modules/app/<name>/`
+projects can stay in place. The CLI discovers these alongside kind folders.
+New modules follow the project's layout. The manifest determines the kind,
+and module names must be unique across the app. If validation reports a
+duplicate, check for a copy left behind after moving a folder. Published module
+paths stay flat, so reorganizing source folders preserves module references
+when names stay the same. See [CMS modules](docs/modules.md) for older entry files.
+
+Share React code between a website island and an app module by placing it in
+`src/app/modules/_shared/Label.tsx` and using `import Label from "#shared/Label.tsx"`.
+Pass data and actions as props. Keep Astro and browser-specific dependencies
+out of shared components. The website starter uses `#sections/hero/hero.astro`
+to compose Home. Underscore-prefixed helper directories stay out of the picker.
+
+### Choose a renderer
+
+Run `caraer modules registry` to see the approved components, versions and
+runtime requirements in this CLI. Run `caraer modules validate` in an SDK
+project to see the mode and reason for each module. The optional `module.json`
+next to the entry controls the decision.
+
+| Setting | Behaviour |
+| --- | --- |
+| `{"render":"auto"}` | Default. A supported static SDK layout renders inline. Custom React logic, a shared component import or a direct third-party import moves the entire module into an isolated iframe. |
+| `{"render":"native"}` | Reject incompatible code during validation. Choose this when inline delivery is required. |
+| `{"render":"iframe"}` | Explicitly isolate the whole module. Check the target client's support before rollout. |
+
+For example, the SDK's `RevenueChart3D` uses the host's Three.js capability.
+Importing `three` directly requires an iframe. Use the same entry in either case.
+New host capabilities can require a client update.
+
+### Configure record previews
+
+A native layout can bind a metric to all permitted matches while showing just
+the latest five related records. Start with the generated preview manifest
+and put this layout in `module.tsx`.
+
+```tsx
+import { Card, Metric, RecordLink, RelatedRecords } from "@caraer/module-sdk";
+
+export default (
+  <Card>
+    <RecordLink mode="detail" />
+    <Metric label="Total deal value" />
+    <RelatedRecords mode="sidebar" alternate="detail" />
+  </Card>
+);
+```
+
+In V2 object settings, create or edit a preview, choose **Module**, and select
+the card in the gallery. Sample mappings help compare cards. Set the actual
+bindings before saving. For a company, select its name as the title, Deals as
+the related object, the company-to-deal relation, the deal title and a numeric
+amount. Sort by creation time descending, set the limit to five and choose
+`sum`. The total covers all authorized matches. Override the aggregate object,
+relation and property to calculate a separate metric.
+
+The installation and the viewer both need access to the objects, relation,
+fields and sort property. In custom React, `useCaraer()` supplies the record,
+bound fields, settings, property options, related rows, aggregate and navigation.
+For a returned row, call `navigation.openRecord({ object: row.object,
+recordUuid: row.uuid, mode: "sidebar" })` or use `"detail"`. Keep tokens and
+third-party credentials in a server-side app function. The SDK provides no
+general-purpose authenticated HTTP client.
+
+### Create a record from a React preview
+
+Declare optional manifest fields `create_object` (OBJECT_SINGLE_SELECT),
+`create_relation` (SINGLE_LINE) and `create_label` (SINGLE_LINE). The preview
+editor offers a picker for relations to the selected object. Omit the target
+to hide the action, or omit the relation for standalone creation. The host
+checks the requested target and relation against the saved preview settings.
+
+On interactive web previews, feature-detect the create drawer. Call it from a
+click. The host shows its own form with the viewer's field permissions and
+explains what the module receives. Cancellation resolves to `null`. Saving
+returns only `object` and `uuid`. Supplying a relation also offers a one-use
+link to the current source record for 60 seconds.
+
+```tsx
+const { navigation, settings } = useCaraer();
+async function createRelated() {
+  if (!navigation.openCreate || !settings.create_object) return;
+  const note = await navigation.openCreate({
+    object: String(settings.create_object),
+    relation: settings.create_relation ? String(settings.create_relation) : undefined
+  });
+  if (note) await note.linkToCurrent?.();
+}
+```
+
+Handle creation and linking errors separately. A failed link leaves the saved
+record intact. See the candidate funnel for a complete example. The CLI fixture
+simulates the result. Older hosts, mobile sandboxes, read-only samples and
+aggregate dashboards do not offer this action.
+
+### Configure dashboard modules
+
+The generated React component uses `useDashboard()` from `@caraer/module-sdk`.
+It receives an aggregate and ordered buckets with name, label, count, icon
+and color. An empty name represents unassigned records. See the app bar section below for view and record context.
+
+Edit a suite or view dashboard and choose **Add module**, or edit a record
+layout and choose **Add block**. Select the module, choose the source object
+where offered and bind a single-select property such as Hiring stage. Use the
+pencil to change settings.
+
+On a record, **Add block** also lists installed preview modules and dashboard
+modules that bind to the current record. The layout stores a copy of the
+settings for each block. A saved preview remains a separate option when you
+want its settings shared across placements.
+
+- **Hiring Pipeline** uses aggregate data and works on suite, view and record dashboards.
+- **Candidate Funnel** binds to the current candidate's properties and stage
+  history. Adding a `PROPERTY_SINGLE_SELECT` or `PROPERTY_MULTI_SELECT` field
+  to a dashboard module identifies it as record-specific. Add it from
+  **Dashboard modules** on record detail. It requires a current record.
+- Preview Studio offers only `preview` modules. Use that kind when users should
+  be able to create a reusable named preview.
+
+### Test and publish
+
+1. Run `caraer apps local dev --cms` for website modules. For SDK modules,
+   run `caraer modules dev` and open `http://127.0.0.1:4175`. Use `--port` to
+   change the fixture server port. Test restricted access and narrow screens.
+   This server uses synthetic data without a portal session.
+2. Put optional fixtures in `fixtures/<name>.json` at the project root.
+   A preview can supply `record`, `fields`, `rows`, `settings` and `operation`.
+   For the dashboard example, save the following as `fixtures/hiring_pipeline.json`.
+
+   ```json
+   {"buckets":[{"name":"applied","label":"Applied","count":9},{"name":"offer","label":"Offer","count":2},{"name":"","label":"Unassigned","count":1}]}
+   ```
+
+3. Run `caraer modules validate` for SDK entries, then `caraer apps validate`
+   and `caraer apps push --dry-run` for the full project. Check the linked
+   app, company, version, grants and module inventory.
+4. When ready to deploy, run `caraer apps push --wait`. The shortcut
+   `caraer modules publish` validates SDK entries and invokes a **whole-app push**.
+   Verify the installed version, configured bindings and viewer permissions
+   in V2. Fixture success alone cannot verify live access.
+
+V2 preview modules use [Record content](docs/modules.md#record-content-in-v2-previews)
+to combine properties, text and related records in an ordered `PROPERTY_MULTI_SELECT` field.
+
+### V2 tool, trait and record detail bars
+
+On record detail, use `RECORD_DETAIL` for an icon that opens a panel. For a command in the header’s **App actions** menu, declare an action with `RECORD_PREVIEW`. V2 calls this placement **Record detail actions**. Existing actions retain their object visibility and receive the current record UUID. V1 still shows them on preview cards.
+
+Declare a bar in the function manifest under `src/app/appbars/`. The installed app must contain a dashboard module with the same local name. For example, this tool groups visible candidates by hiring stage.
+
+```js
+export const manifest = {
+  appBars: [{
+    name: "pipeline_tool",
+    location: "TOOL_BAR",
+    label: "Hiring pipeline",
+    module: "hiring_pipeline",
+    moduleObject: "demo_candidate",
+    moduleProperty: "demo_candidate_stage"
+  }]
+};
+```
+
+Set suite visibility for `TOOL_BAR`. For `TRAIT_BAR` and `RECORD_DETAIL`, select the matching object at installation. V2 requests data from `/app-bars/{id}/module-data` for an approved release. The host rechecks the current viewer and installation before returning a projection.
+
+- **View**. `useView()` exposes the active view ID, object, filters, search, sort, permitted column names and pagination. `useDashboard()` returns counts for the full filtered result, independent of the page. Changes update the mounted module. To read the current page, declare `"viewRecords": true` in the dashboard module's `module.json` and call `useViewRecords()`. Each visible row has an object name, UUID and only the bound property. The list is empty unless enabled.
+- **Record detail**. `useRecord()` returns the current record's object, UUID and `fields`. For aggregate dashboard blocks and record detail app bars the only field is the bound single-select property. Preview modules and record-specific dashboard blocks receive their approved field bindings. A denied detail request fails without disclosing a record. The dashboard counts still describe the distribution across the object.
+- **Tools**. With no current view or record the respective hook returns `null`. Always handle this when reusing a module.
+
+The native component registry exposes `<ViewSummary />` and `<RecordSummary />` alongside `<Metric />`. Custom React logic can read the same data in a sandboxed module.
+
+```tsx
+import { useView, useRecord, useDashboard } from "@caraer/module-sdk";
+
+export default function CandidateContext() {
+  const view = useView();
+  const record = useRecord();
+  const { aggregate } = useDashboard();
+  return <p>{record ? String(record.fields.demo_candidate_stage ?? "Unassigned")
+    : (view?.search || "All candidates")} · {aggregate} candidates</p>;
+}
+```
+
+For an existing hosted embed, keep `iframeUrl` and omit all three module fields. Hosted iframes keep their existing session token and session refresh flow. No SDK migration is required. Record overview and record trait bars use actions. V2 omits the legacy record preview action.
+
+For a preview’s `PROPERTY_MULTI_SELECT` field, set `relatedDisplay: "pill"` to let native record content show the related Pill and a remaining count. Omit this setting to let the person configuring the preview choose a display property.

@@ -153,3 +153,26 @@ def test_capability_action_preserves_declaration_and_required_user_permissions()
         "requiredUserScopes": ["records.event.update", "records.event.property.meeting_link.write"],
     }
     assert sanitize_app_bar(bar) == bar
+
+
+def test_module_bindings_survive_app_bar_sync() -> None:
+    for location in ("TOOL_BAR", "TRAIT_BAR", "RECORD_DETAIL"):
+        bar = dict(name="pipeline", location=location, label="Pipeline",
+                   module="pipeline", moduleObject="candidate", moduleProperty="stage")
+        assert sanitize_app_bar(bar) == bar
+
+
+def test_tool_bar_wizard_keeps_installed_module_and_legacy_choices(monkeypatch) -> None:
+    from caraer_cli.wizard import marketplace
+
+    answers = {"Dashboard module name": "pipeline", "Object name": "candidate",
+               "Grouping property name": "stage"}
+    monkeypatch.setattr(marketplace, "ask_text", lambda prompt, **kw: answers.get(prompt, ""))
+    monkeypatch.setattr(marketplace, "ask_select", lambda *args, **kw: "module")
+    bar = marketplace.prompt_app_bar(location="TOOL_BAR", label="Hiring")
+    assert bar == dict(location="TOOL_BAR", label="Hiring", module="pipeline",
+                       moduleObject="candidate", moduleProperty="stage")
+    legacy = marketplace.prompt_app_bar(location="TRAIT_BAR", label="Hosted",
+                                        iframe_url="https://example.test/frame")
+    assert legacy["iframeUrl"] == "https://example.test/frame"
+    assert "module" not in legacy

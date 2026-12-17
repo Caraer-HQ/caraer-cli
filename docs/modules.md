@@ -35,12 +35,13 @@ caraer apps add module hero --kind section
 caraer apps add module site-header --kind header
 ```
 
-Kinds: `section`, `page`, `header`, `footer`, and `cookie_banner` for the
-consent bar.
+Website modules use `section`, `page`, `form`, `header`, `footer` or `cookie_banner`.
+For the two app kinds, see [previews and dashboards](../README.md#app-modules-and-preview-delivery).
 
 ## One file
 
-On `2026.2.1` the entry is `src/app/modules/<name>/<name>.astro`. Published
+New projects use `src/app/modules/<kind>/<name>/<name>.astro`. Existing flat
+and `cms/` or `app/` layouts still work. Published
 packages also export `index.astro` as an alias. `2026.2` apps still use
 `index.astro`. The field list is a
 literal `export const manifest` in that file. The CLI reads the object without
@@ -189,3 +190,21 @@ deploy UUID to the target and status. Selected installation details show the
 company, installation presence, accepted CMS package pin and activated build
 version. The effective listing version uses the CMS pin when present and
 otherwise inherits the activated build. Older servers report unknown.
+
+## Record content in V2 previews
+
+Keep the manifest type `PROPERTY_MULTI_SELECT`. The preview editor lets you mix
+property names, literal text and related records in display order. For example,
+bind the subtitle to this saved value (use your own schema names).
+
+```json
+["role", {"text":"at"}, {"object":"company","relation":"employer","property":"name"}]
+```
+
+The existing module field still receives plain values such as
+`["Designer","at","Loyall +3"]`. Property-only arrays need no migration.
+A native SDK `<Field name="subtitle_properties" display="content" />` shows the
+first related label and the number of additional visible matches as badges.
+The viewer and installation both need access to the source, relation, target
+and selected properties. A missing match contributes no badge. Use up to
+eight distinct related lookups per preview and 500 characters per text part.

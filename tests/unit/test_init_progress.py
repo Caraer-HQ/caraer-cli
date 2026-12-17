@@ -79,8 +79,8 @@ def test_init_shows_progress_before_installing_dependencies(tmp_path, linked):
     def install(_root):
         # Installation starts only after scaffolding has completed.
         assert (_root / "caraer.json").is_file()
-        assert (_root / "src/app/modules/home/home.astro").is_file()
-        assert (_root / "src/app/modules/_components/FeatureCard.astro").is_file()
+        assert (_root / "src/app/modules/page/home/home.astro").is_file()
+        assert (_root / "src/app/modules/section/_components/FeatureCard.astro").is_file()
         return True
 
     with (

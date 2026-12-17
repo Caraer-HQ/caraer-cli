@@ -1,0 +1,14 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title":"Caraer app module",
+ "type":"object",
+ "additionalProperties":false,
+ "properties":{
+  "render":{"type":"string","enum":["auto","native","iframe"],"default":"auto"},
+  "viewRecords":{"type":"boolean","default":false,"description":"Expose the readable current page and bound property to a dashboard module."},
+  "factor":{"type":"object","additionalProperties":false,"required":["function","from","to"],
+   "properties":{"function":{"type":"string","pattern":"^module-[a-z0-9-]{1,50}$"},
+    "from":{"type":"string","pattern":"^[a-z][a-z0-9_]{0,63}$"},
+    "to":{"type":"string","pattern":"^[a-z][a-z0-9_]{0,63}$"}}}
+ }
+}

@@ -25,6 +25,8 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+from caraer_cli.commands import modules
+app.add_typer(modules.app, name="modules")
 app.add_typer(auth.app, name="auth")
 app.add_typer(company.app, name="company")
 app.add_typer(apps.app, name="apps")

@@ -649,9 +649,24 @@ def prompt_app_bar(
                 "serverlessFunction": {"name": fn},
             }
     else:
-        url = (iframe_url or "").strip() or ask_text("Iframe URL", required=True)
+        module = (
+            resolved_location in {"TOOL_BAR", "TRAIT_BAR", "RECORD_DETAIL"}
+            and not (iframe_url or "").strip()
+            and ask_select(
+                "Content",
+                [Choice(title="Hosted iframe", value="iframe"),
+                 Choice(title="Installed dashboard module (V2)", value="module")],
+                default="iframe",
+            ) == "module"
+        )
+        if module:
+            for key, prompt in (("module", "Dashboard module name"),
+                                ("moduleObject", "Object name"),
+                                ("moduleProperty", "Grouping property name")):
+                bar[key] = ask_text(prompt, required=True).strip()
+        else:
+            bar["iframeUrl"] = (iframe_url or "").strip() or ask_text("Iframe URL", required=True)
         icon = ask_text("Icon (optional)", default="")
-        bar["iframeUrl"] = url
         if _optional(icon):
             bar["icon"] = icon.strip()
     return bar

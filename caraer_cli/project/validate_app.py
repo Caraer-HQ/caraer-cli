@@ -1556,6 +1556,15 @@ def _validate_app_bars(
             scopes = item.get("requiredUserScopes")
             if not isinstance(scopes, list) or not scopes or any(not isinstance(scope, str) or not re.fullmatch(r"[a-zA-Z0-9_:-]+(?:\.[a-zA-Z0-9_:-]+)+", scope) for scope in scopes):
                 _issue(issues, "error", f"{rel}:requiredUserScopes", "Action capabilities require explicit caller permission names.")
+        binding = any(item.get(k) is not None for k in ("module", "moduleObject", "moduleProperty"))
+        if binding:
+            if (location not in {"TOOL_BAR", "TRAIT_BAR", "RECORD_DETAIL"}
+                    or not isinstance(item.get("module"), str)
+                    or not re.fullmatch(r"[a-z][a-z0-9_-]*", item["module"])
+                    or not all(isinstance(item.get(k), str) and item[k].strip() for k in ("moduleObject", "moduleProperty"))
+                    or item.get("iframeUrl") or item.get("webhook")):
+                _issue(issues, "error", f"{rel}:module",
+                       "Choose a tool, trait or record detail bar with an app-local module, moduleObject and moduleProperty only.")
         if location in ACTION_BASED_LOCATIONS:
             webhook = item.get("webhook")
             if not isinstance(webhook, dict):
@@ -1572,7 +1581,7 @@ def _validate_app_bars(
                     issues,
                     f"{rel}:webhook",
                 )
-        else:
+        elif not binding:
             iframe = str(item.get("iframeUrl") or "").strip()
             if not iframe:
                 _issue(
@@ -2328,6 +2337,10 @@ def _validate_module_frameworks(
             continue
         relative = path.relative_to(module.directory)
         top = relative.parts[0] if len(relative.parts) > 1 else ""
+        if relative.as_posix() == "module.tsx" and module.kind in ("preview", "dashboard"):
+            from caraer_cli.project.sdk import has_sdk_source
+            if has_sdk_source(module.directory):
+                continue
         if top not in JSX_FRAMEWORKS:
             _issue(
                 issues,

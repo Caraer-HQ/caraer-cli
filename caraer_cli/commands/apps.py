@@ -480,8 +480,8 @@ def init_app(
         "website",
         "--template",
         help=(
-            "Starter layout: website (complete example page, sections, shared component) "
-            "or default (minimal hello_world section)."
+            "Starter layout. Choose website (the default), app-module (React record preview "
+            "with automatic renderer selection) or default (minimal hello_world section)."
         ),
     ),
     force: bool = typer.Option(False, "--force", help="Overwrite existing app files."),
@@ -512,8 +512,8 @@ def init_app(
             "--platform must be 2026.2.1, 2026.2, or 2026.1."
         )
     template_value = template.strip().lower()
-    if template_value not in {"default", "website"}:
-        raise typer.BadParameter("--template must be default or website.")
+    if template_value not in {"default", "website", "app-module"}:
+        raise typer.BadParameter("--template must be default, website or app-module.")
     try:
         payload = build_public_app_placeholder(
             label=label,
@@ -617,8 +617,8 @@ def init_app(
     if platform == "2026.2.1":
         modules_hint = (
             "Website starters are under src/app/modules/. Preview Home with npm run dev; see README.md."
-            if template_value == "website"
-            else "A starter CMS module is under src/app/modules/hello_world. "
+            if template_value == "website" else "Edit src/app/modules/preview/record_insights/module.tsx and run caraer modules validate." if template_value == "app-module"
+            else "A starter CMS module is under src/app/modules/section/hello_world. "
             "CMS apps can use --template website."
         )
         print_success(
@@ -630,7 +630,7 @@ def init_app(
         print_success(
             "Lifecycle hooks (install/uninstall/rotate/update) are under "
             "src/app/lifecycle/ + functions/on-*. A starter CMS module is under "
-            "src/app/modules/hello_world. Edit files under src/app/, "
+            "src/app/modules/section/hello_world. Edit files under src/app/, "
             "then run: caraer apps push"
         )
 

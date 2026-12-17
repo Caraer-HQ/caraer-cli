@@ -61,7 +61,7 @@ def module_entry_path(directory: Path) -> Path:
 GENERATED_TYPES_FILE = "types.d.ts"
 
 #: What the module renders as, which decides where it may be placed.
-MODULE_KINDS = frozenset({"section", "page", "header", "footer", "cookie_banner", "preview", "form"})
+MODULE_KINDS = frozenset({"section", "page", "header", "footer", "cookie_banner", "preview", "dashboard", "form"})
 
 #: How the library picker groups modules. A fixed set, so the same kind of
 #: block lands in the same place whichever app shipped it.
@@ -206,9 +206,8 @@ def discover_local_modules(root: Path, config: ProjectConfig) -> list[LocalModul
         return []
 
     modules: list[LocalModule] = []
-    for directory in sorted(p for p in base.iterdir() if p.is_dir()):
-        if directory.name.startswith(".") or directory.name.startswith("_"):
-            continue
+    from caraer_cli.project.module_layout import module_directories
+    for directory in module_directories(base):
 
         payload: dict[str, Any] = {}
         error: str | None = None

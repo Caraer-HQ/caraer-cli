@@ -182,7 +182,8 @@ def scaffold_module(
     force: bool = False,
 ) -> Path:
     """Create ``src/app/modules/<name>/`` with an entry and optional island."""
-    directory = modules_dir(root, config.srcDir) / name
+    from caraer_cli.project.module_layout import destination
+    directory = destination(modules_dir(root, config.srcDir), "cms", name, kind)
     entry_name = f"{name}.astro" if config.is_layout_v21() else MODULE_ENTRY_FILE
     entry = directory / entry_name
 

@@ -393,6 +393,8 @@ On `2026.2.1` declare `appBars` on a function in `src/app/appbars/` (no
 
 ### Action dialogs
 
+In V2, the Record detail actions menu uses the existing `RECORD_PREVIEW` key. V1 shows those actions on preview cards. Use `RECORD_DETAIL` for panels.
+
 `RECORD_PREVIEW`, `RECORD_OVERVIEW`, and `RECORD_TRAIT` are actions. Give the bar its own
 `settingsSchema` and Caraer shows it as a dialog before triggering the function —
 that is how an action collects input (including a `FILE` upload):
@@ -532,3 +534,62 @@ remove endpoint identity; `relations` contains additionally requested records,
 not the changed link. See [the payload example](/guides/app-jobs#choose-record-webhook-payload-fields).
 Keep the default USER_FRIENDLY for existing handlers that expect its envelope.
 Use `caraer webhooks formats` to check backend support before adopting MINIMAL.
+
+## Record content in V2 previews
+
+Keep the manifest type `PROPERTY_MULTI_SELECT`. The preview editor lets you mix
+property names, literal text and related records in display order. For example,
+bind the subtitle to this saved value (use your own schema names).
+
+```json
+["role", {"text":"at"}, {"object":"company","relation":"employer","property":"name"}]
+```
+
+The existing module field still receives plain values such as
+`["Designer","at","Loyall +3"]`. Property-only arrays need no migration.
+A native SDK `<Field name="subtitle_properties" display="content" />` shows the
+first related label and the number of additional visible matches as badges.
+The viewer and installation both need access to the source, relation, target
+and selected properties. A missing match contributes no badge. Use up to
+eight distinct related lookups per preview and 500 characters per text part.
+
+### V2 tool, trait and record detail bars
+
+Declare a bar in the function manifest under `src/app/appbars/`. The installed app must contain a dashboard module with the same local name. For example, this tool groups visible candidates by hiring stage.
+
+```js
+export const manifest = {
+  appBars: [{
+    name: "pipeline_tool",
+    location: "TOOL_BAR",
+    label: "Hiring pipeline",
+    module: "hiring_pipeline",
+    moduleObject: "demo_candidate",
+    moduleProperty: "demo_candidate_stage"
+  }]
+};
+```
+
+Set suite visibility for `TOOL_BAR`. For `TRAIT_BAR` and `RECORD_DETAIL`, select the matching object at installation. V2 requests data from `/app-bars/{id}/module-data` for an approved release. The host rechecks the current viewer and installation before returning a projection.
+
+- **View**. `useView()` exposes the active view ID, object, filters, search, sort, permitted column names and pagination. `useDashboard()` returns counts for the full filtered result, independent of the page. Changes update the mounted module. To read the current page, declare `"viewRecords": true` in the dashboard module's `module.json` and call `useViewRecords()`. Each visible row has an object name, UUID and only the bound property. The list is empty unless enabled.
+- **Record detail**. `useRecord()` returns the current record's object, UUID and `fields`. For dashboard blocks and record detail app bars the only field is the bound single-select property. A record preview gets its own approved field bindings. A denied detail request fails without disclosing a record. The dashboard counts still describe the distribution across the object.
+- **Tools**. With no current view or record the respective hook returns `null`. Always handle this when reusing a module.
+
+The native component registry exposes `<ViewSummary />` and `<RecordSummary />` alongside `<Metric />`. Custom React logic can read the same data in a sandboxed module.
+
+```tsx
+import { useView, useRecord, useDashboard } from "@caraer/module-sdk";
+
+export default function CandidateContext() {
+  const view = useView();
+  const record = useRecord();
+  const { aggregate } = useDashboard();
+  return <p>{record ? String(record.fields.demo_candidate_stage ?? "Unassigned")
+    : (view?.search || "All candidates")} · {aggregate} candidates</p>;
+}
+```
+
+For an existing hosted embed, keep `iframeUrl` and omit all three module fields. Hosted iframes keep their existing session token and session refresh flow. No SDK migration is required. Record overview and record trait bars use actions. V2 omits the legacy record preview action.
+
+For a preview’s `PROPERTY_MULTI_SELECT` field, set `relatedDisplay: "pill"` to let native record content show the related Pill and a remaining count. Omit this setting to let the person configuring the preview choose a display property.
