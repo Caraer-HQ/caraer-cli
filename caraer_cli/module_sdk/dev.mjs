@@ -36,7 +36,9 @@ createServer(async(req,res)=>{
      const visible=rows.slice(0,Number(document.getElementById('access').value));
      const value={view:fixture?.view,detail:fixture?.detail,viewRecords:fixture?.viewRecords,record:fixture?.record??{object:'company',uuid:'fixture',title:'Example company'},fields:fixture?.fields??{},settings:fixture?.settings??{},propertyOptions:fixture?.propertyOptions??{},
       rows:visible.slice(0,Math.min(100,Number(fixture?.settings?.limit)||5)),aggregate:fixture?.operation==='count'?visible.length:visible.reduce((s,r)=>s+r.value,0),
-      navigation:{openCreate:async({object,relation})=>{
+      navigation:{openRelatedRecords:({field,index=0})=>{
+        document.getElementById('action').textContent='Open related records · '+field+' ['+index+']';
+      },openCreate:async({object,relation})=>{
         const action=document.getElementById('action');
         action.textContent='Mock created / '+object;
         return {object,uuid:crypto.randomUUID(),linkToCurrent:relation?async()=>{action.textContent='Mock linked / '+object+' / '+relation}:undefined};

@@ -3,6 +3,8 @@ export type Mode = "detail" | "sidebar";
 export type Target = {object: string; recordUuid: string; mode: Mode};
 export type RowData = {uuid:string; object:string; title:string; value?:number};
 export type PropertyOption = {name:string;label?:string|null;color?:string|null;icon?:string|null};
+/** Zero-based position in a bound record-content field, including text items. */
+export type RelatedRecordsOptions = {field:string; index?:number};
 export type CreateOptions = {object:string;relation?:string};
 export type CreatedRecord = {object:string;uuid:string;linkToCurrent?:()=>Promise<void>};
 export type ViewRecord = { object:string; uuid:string; fields:Record<string,unknown> };
@@ -30,6 +32,8 @@ export type Context = {
   aggregate:number|null;
   navigation:{
     openRecord(target:Target):void;
+    /** Open the host's searchable list for a related record item. Requires a user gesture. */
+    openRelatedRecords?:(options:RelatedRecordsOptions)=>void;
     /** Present when the preview host supports interactive creation. Cancel resolves to null. */
     openCreate?:(options:CreateOptions)=>Promise<CreatedRecord|null>;
   };
@@ -43,6 +47,8 @@ type Content = {children?:ReactNode};
 export const Card:FC<Content>, Row:FC<Content & {layout?:'identity'|'line'|'stack'}>, Text:FC<Content>, Badge:FC<Content>;
 export const Field:FC<{name:string;display?:'image'|'heading'|'status'|'content'|'email'}>;
 export const Metric:FC<{label:string}>;
+/** Render the +N action for a related record item with additional links. */
+export const RelatedRecordsButton:FC<{field:string;index?:string|number}>;
 export const RelatedRecords:FC<{mode?:Mode; alternate?:Mode}>;
 export const RevenueChart3D:FC<{mode?:Mode}>;
 export const RecordLink:FC<Content & {mode:Mode;display?:'menu';object?:string;recordUuid?:string}>;

@@ -59,3 +59,12 @@ def test_view_records_requires_explicit_dashboard_option(tmp_path, monkeypatch):
     (preview / "module.json").write_text('{"viewRecords":true}')
     with pytest.raises(ValueError, match="requires a dashboard"):
         inspect_sdk(tmp_path, config)
+
+def test_preview_scaffold_includes_related_record_interaction(tmp_path):
+    scaffold_sdk(tmp_path, SimpleNamespace(srcDir="src", name="preview"), "contact")
+    sdk = tmp_path / ".caraer-sdk"
+    registry = json.loads((sdk / "registry.json").read_text())
+    assert "RelatedRecordsButton" in registry["packages"]["@caraer/module-sdk"]["components"]
+    declarations = (sdk / "index.d.ts").read_text()
+    assert "RelatedRecordsButton" in declarations
+    assert "openRelatedRecords?" in declarations

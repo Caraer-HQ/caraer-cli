@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const registry=JSON.parse(await readFile(new URL('./registry.json',import.meta.url),'utf8'));
 const sdk='@caraer/module-sdk';
 const components=registry.packages[sdk].components;
-const allowed={Row:['layout'],RecordLink:['mode','display'],RelatedRecords:['mode','alternate'],RevenueChart3D:['mode'],Metric:['label'],Field:['name','display']};
+const allowed={RelatedRecordsButton:['field','index'],Row:['layout'],RecordLink:['mode','display'],RelatedRecords:['mode','alternate'],RevenueChart3D:['mode'],Metric:['label'],Field:['name','display']};
 function unsupported(message){throw new Error(message)}
 // Both renderers share an entry. Existing Astro helpers must not opt into the SDK by name.
 export function usesModuleSdk(source) {
@@ -47,6 +47,9 @@ export function compile(source,mode='auto'){
         throw Error('Invalid field display');
       props[key]=value;
     }
+    if(type==='RelatedRecordsButton' && (!props.field?.trim() ||
+        (props.index!==undefined && (!/^(0|[1-9][0-9]*)$/.test(props.index) || !Number.isSafeInteger(Number(props.index))))))
+      throw Error('Invalid related record field or index');
     return {type,props,children:ts.isJsxElement(x)?x.children.map(c=>node(c,depth+1)).filter(Boolean):[]};
   }
   try {
@@ -101,6 +104,10 @@ export async function packageModule(dir,kind){
       addEventListener('message', e=>{
         if(e.source!==parent||e.data?.type!=='caraer.context')return;
         const navigation={openRecord:target=>parent.postMessage({type:'caraer.openRecord',target},'*')};
+        if(e.data.canOpenRelatedRecords) navigation.openRelatedRecords=({field,index=0})=>{
+          if(typeof field!=='string'||!field||!Number.isSafeInteger(index)||index<0)return;
+          parent.postMessage({type:'caraer.openRelatedRecords',field,index},'*');
+        };
         if(e.data.canCreate) navigation.openCreate=({object,relation})=>new Promise((resolve,reject)=>{
           const {port1:port,port2}=new MessageChannel();
           port.onmessage=({data})=>{
