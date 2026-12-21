@@ -33,8 +33,22 @@ export function CreateRecordButton({children,onClick,disabled}){
 }
 const box = tag => ({children}) => h(tag,null,children);
 export const Card=box('section'), Row=box('div'), Text=box('span'), Badge=box('strong');
+export function RelatedRecordsButton({field,index=0}){
+  const {navigation,fields}=useCaraer();
+  const slot=Number(index);
+  const count=fields.$content?.[field]?.[slot]?.count;
+  if(!navigation.openRelatedRecords||!Number.isSafeInteger(slot)||slot<0||!Number.isSafeInteger(count)||count<=1)return null;
+  return h(Button,{variant:'text',size:'sm',type:'button','aria-haspopup':'dialog',
+    'aria-label':'Show '+(count-1)+' more linked records',
+    onClick:()=>navigation.openRelatedRecords({field,index:slot})},'+'+(count-1));
+}
 export function Field({name,display}){
-  const value=useCaraer().fields[name];
+  const {fields}=useCaraer();
+  const value=fields[name];
+  const rich=fields.$content?.[name];
+  if((display==='content'||display==='heading')&&Array.isArray(rich)&&rich.some(v=>v?.count>1))
+    return rich.map((part,index)=>part==null?null:h(React.Fragment,{key:index},
+      index?' ':'',String(part?.label??part),part?.count>1?h(RelatedRecordsButton,{field:name,index}):null));
   if(display==='content'||display==='heading') return [value].flat().filter(v=>v!=null).join(' ');
   if(display==='image') return null; // Hosted modules cannot load arbitrary remote images.
   return String(value??'');

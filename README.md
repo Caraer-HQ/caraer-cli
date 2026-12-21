@@ -533,6 +533,23 @@ recordUuid: row.uuid, mode: "sidebar" })` or use `"detail"`. Keep tokens and
 third-party credentials in a server-side app function. The SDK provides no
 general-purpose authenticated HTTP client.
 
+### Search related records from a preview
+
+Bind a related record item in a record-content field. The SDK renders a +N
+action automatically for `<Field name="subtitle" display="content" />`.
+For a custom layout, place the action separately with
+`<RelatedRecordsButton field="subtitle" index="2" />`. Import it from
+`@caraer/module-sdk`. The zero-based index counts every item, including
+text. It defaults to zero. The action appears when there are multiple links.
+
+In a custom React module, call
+`navigation.openRelatedRecords?.({ field: "subtitle", index: 2 })`
+from a click handler using `useCaraer().navigation`. The portal resolves the
+binding against the current record and shows up to five authorized previews,
+including the first match. Search covers the full relation. Show more opens
+the filtered list of remaining matches. The module gets no search results or
+credentials. The standalone fixture logs the action.
+
 ### Create a record from a React preview
 
 Declare optional manifest fields `create_object` (OBJECT_SINGLE_SELECT),
